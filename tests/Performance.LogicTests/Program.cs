@@ -30,7 +30,7 @@ static ApoReport Load(string phase)
 {
     var text = $$"""
         {"schema":1,"source":"PresentMon/MsBetweenPresents","quality":"intervalos",
-         "machine":"desktop","scenario":"cidade","phase":"{{phase}}",
+         "machine":"desktop","scenario":"cidade","phase":"{{{phase}}}",
          "metrics":{"duration_s":60,"fps_mean":95.2,"fps_1pct_low":29.5,"p99_ms":24.4,"over_50ms_per_min":0}}
         """;
     using var input = new MemoryStream(Encoding.UTF8.GetBytes(text));
