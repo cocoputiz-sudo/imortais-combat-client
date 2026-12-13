@@ -4,7 +4,7 @@ namespace StatisticsAnalysisTool.Imortais;
 // Local developer builds retain an explicit unknown marker.
 public static class ImortaisBuildIdentity
 {
-    public const string Version = "v0.7.4";
-    public const string Commit = "9016cba263d70300b7ef03cc0c19e78f193056d7";
+    public const string Version = "v0.7.5";
+    public const string Commit = "LOCAL-UNSTAMPED";
     public static string Display => Version + " · commit " + Commit;
 }

@@ -107,6 +107,7 @@ public partial class MainWindow
 
     private void MainWindow_OnClosing(object sender, EventArgs eventArgs)
     {
+        ImortaisPerformancePanel.RestoreOnClose();
         var windowStateForPersistence = _systemTrayService.WindowStateForPersistence;
         Loaded -= MainWindow_OnLoaded;
         IsVisibleChanged -= ImortaisPilotWindow_OnIsVisibleChanged;

@@ -1,0 +1,28 @@
+<UserControl x:Class="StatisticsAnalysisTool.UserControls.PerformanceControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20" MaxWidth="840" HorizontalAlignment="Left">
+            <TextBlock Text="Desempenho do Albion" FontSize="24" FontWeight="SemiBold"/>
+            <TextBlock Text="Perfil de janela · 1920 × 800" FontSize="16" Margin="0,20,0,4"/>
+            <TextBlock Text="No Albion, selecione modo Janela e deixe o jogo desmaximizado. O perfil ajusta apenas a área útil da janela aberta."
+                       TextWrapping="Wrap"/>
+            <WrapPanel x:Name="WindowActions" Margin="0,10,0,0">
+                <Button Content="Aplicar 1920 × 800" Click="Apply_Click" Padding="12,6" Margin="0,0,8,8"/>
+                <Button Content="Restaurar janela anterior" Click="Restore_Click" Padding="12,6" Margin="0,0,8,8"/>
+            </WrapPanel>
+            <TextBlock x:Name="WindowStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <Separator Margin="0,14,0,12"/>
+            <TextBlock Text="Benchmark do APO" FontSize="16" Margin="0,0,0,6"/>
+            <TextBlock Text="Importe as rodadas do mesmo cenário. Os arquivos são lidos localmente."
+                       TextWrapping="Wrap"/>
+            <WrapPanel Margin="0,10,0,0">
+                <Button Content="Importar antes" Click="Before_Click" Padding="12,6" Margin="0,0,8,8"/>
+                <Button Content="Importar depois" Click="After_Click" Padding="12,6" Margin="0,0,8,8"/>
+            </WrapPanel>
+            <TextBlock x:Name="BeforeStatus" Text="Antes · aguardando relatório" TextWrapping="Wrap" Margin="0,2"/>
+            <TextBlock x:Name="AfterStatus" Text="Depois · aguardando relatório" TextWrapping="Wrap" Margin="0,2"/>
+            <TextBlock x:Name="ReportStatus" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
