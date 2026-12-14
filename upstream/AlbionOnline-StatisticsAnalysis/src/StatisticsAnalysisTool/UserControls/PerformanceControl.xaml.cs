@@ -4,6 +4,8 @@ using System.IO;
 using System.Text.Json;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using System.Windows;
 using StatisticsAnalysisTool.Imortais.Performance;
@@ -16,6 +18,7 @@ public partial class PerformanceControl
 
     private static readonly TimeSpan TrialDuration = TimeSpan.FromSeconds(15);
     private readonly NvidiaResolutionTrial _trial = new();
+    private readonly AlbionWindowProfile _windowProfile = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Stopwatch _clock = new();
     private bool _saved;
@@ -25,12 +28,17 @@ public partial class PerformanceControl
     public PerformanceControl()
     {
         InitializeComponent();
-        Loaded += (_, _) => RefreshMonitors();
+        Loaded += (_, _) =>
+        {
+            RefreshMonitors();
+            DescribeTarget();
+        };
         _timer.Tick += (_, _) => UpdateCountdown();
     }
 
     internal void RestoreOnClose()
     {
+        _windowProfile.RestoreOnClose();
         _capture?.Cancel();
         _timer.Stop();
         try
@@ -66,6 +74,48 @@ public partial class PerformanceControl
                                 ?? available.FirstOrDefault();
     }
 
+    private PixelSize? FixedSize => SizeChoice.SelectedIndex == 1 ? AlbionWindowGeometry.Classic : null;
+
+    private PixelSize? TargetFor(MonitorChoice monitor) =>
+        WindowsDisplayModes.TryReadDesktop(monitor.DeviceName, out var desktop)
+            ? AlbionWindowGeometry.DisplayModeSize(desktop.Width, desktop.Height, FixedSize)
+            : null;
+
+    private void SizeChoice_SelectionChanged(object sender, SelectionChangedEventArgs e) => DescribeTarget();
+    private void Monitors_SelectionChanged(object sender, SelectionChangedEventArgs e) => DescribeTarget();
+
+    private void DescribeTarget()
+    {
+        if (!IsLoaded || _trial.IsPending || Monitors.SelectedItem is not MonitorChoice monitor)
+            return;
+        WindowStatus.Text = TargetFor(monitor) is { } size
+            ? $"Modo a cadastrar nesse monitor: {AlbionWindowGeometry.Label(size)}."
+            : "Esse monitor não comporta o tamanho escolhido.";
+    }
+
+    private async void ApplyWindow_Click(object sender, RoutedEventArgs e)
+    {
+        var fixedSize = FixedSize;
+        await RunWindowActionAsync(() => _windowProfile.ApplyAsync(fixedSize));
+    }
+
+    private async void RestoreWindow_Click(object sender, RoutedEventArgs e) =>
+        await RunWindowActionAsync(_windowProfile.RestoreAsync);
+
+    private async Task RunWindowActionAsync(Func<Task<string>> action)
+    {
+        WindowActions.IsEnabled = false;
+        WindowModeStatus.Text = "Verificando a janela do Albion…";
+        try
+        {
+            WindowModeStatus.Text = await action();
+        }
+        finally
+        {
+            WindowActions.IsEnabled = true;
+        }
+    }
+
     private void CheckMode_Click(object sender, RoutedEventArgs e)
     {
         RefreshMonitors();
@@ -79,14 +129,19 @@ public partial class PerformanceControl
     {
         if (_capture is not null || _scanning || Monitors.SelectedItem is not MonitorChoice monitor)
             return;
-        if (WindowsDisplayModes.IsListed(monitor.DeviceName))
+        if (TargetFor(monitor) is not { } target)
+        {
+            WindowStatus.Text = "Esse monitor não comporta o tamanho escolhido.";
+            return;
+        }
+        if (WindowsDisplayModes.IsListed(monitor.DeviceName, target))
         {
             ShowAvailability(monitor);
             return;
         }
 
         var answer = MessageBox.Show(Window.GetWindow(this),
-            "O driver NVIDIA vai testar 1920 × 800 nesse monitor. A imagem pode piscar. " +
+            $"O driver NVIDIA vai testar {AlbionWindowGeometry.Label(target)} nesse monitor. A imagem pode piscar. " +
             "Se você não salvar em até 15 segundos, o Client pedirá a restauração do modo anterior. Iniciar?",
             "Testar resolução no monitor", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes)
@@ -95,7 +150,7 @@ public partial class PerformanceControl
         try
         {
             _saved = false;
-            _trial.Start(monitor.DeviceName);
+            _trial.Start(monitor.DeviceName, target);
             _clock.Restart();
             UpdateTrialControls();
             UpdateCountdown();
@@ -171,7 +226,7 @@ public partial class PerformanceControl
 
     private void UpdateTrialControls()
     {
-        CheckMode.IsEnabled = Monitors.IsEnabled = !_trial.IsPending;
+        CheckMode.IsEnabled = Monitors.IsEnabled = SizeChoice.IsEnabled = !_trial.IsPending;
         TestMode.IsEnabled = !_trial.IsPending && _capture is null && !_scanning;
         UpdateApoControls();
         TrialActions.Visibility = _trial.IsPending ? Visibility.Visible : Visibility.Collapsed;
@@ -180,9 +235,15 @@ public partial class PerformanceControl
 
     private void ShowAvailability(MonitorChoice monitor)
     {
-        WindowStatus.Text = WindowsDisplayModes.IsListed(monitor.DeviceName)
-            ? "O Windows lista 1920 × 800. Reabra o Albion e confira em Configurações → Gráficos → Resolução."
-            : "O Windows ainda não lista 1920 × 800 nesse monitor. Confira a lista no aplicativo NVIDIA.";
+        if (TargetFor(monitor) is not { } size)
+        {
+            WindowStatus.Text = "Esse monitor não comporta o tamanho escolhido.";
+            return;
+        }
+        var label = AlbionWindowGeometry.Label(size);
+        WindowStatus.Text = WindowsDisplayModes.IsListed(monitor.DeviceName, size)
+            ? $"O Windows lista {label}. Reabra o Albion e confira em Configurações → Gráficos → Resolução."
+            : $"O Windows ainda não lista {label} nesse monitor. Confira a lista no aplicativo NVIDIA.";
     }
 
     private void Before_Click(object sender, RoutedEventArgs e) => Import("antes");

@@ -15,9 +15,63 @@ static void Check(bool passed, string name)
 }
 
 Check(Marshal.SizeOf<WindowsDisplayModes.DisplayMode>() == 220, "DEVMODEW interop size");
-Check(WindowsDisplayModes.IsProfile(1920, 800), "matches exact advertised mode");
-Check(!WindowsDisplayModes.IsProfile(1920, 1080), "desktop resolution is not the requested mode");
-Check(!WindowsDisplayModes.IsProfile(1919, 800), "approximate modes are rejected");
+var classic = AlbionWindowGeometry.Classic;
+Check(WindowsDisplayModes.IsProfile(1920, 800, classic), "matches exact advertised mode");
+Check(!WindowsDisplayModes.IsProfile(1920, 1080, classic), "desktop resolution is not the requested mode");
+Check(!WindowsDisplayModes.IsProfile(1919, 800, classic), "approximate modes are rejected");
+Check(WindowsDisplayModes.IsProfile(2560, 1066, new PixelSize(2560, 1066)), "proportional mode matches");
+
+var window = new PixelRect(100, 100, 1140, 870);
+var client = new PixelRect(108, 130, 1132, 862);
+var fullHd = new PixelRect(0, 0, 1920, 1040);
+Check(Marshal.SizeOf<PixelRect>() == 16, "RECT native layout");
+
+// Target size keeps 2.40:1 and the monitor width when it fits.
+Check(AlbionWindowGeometry.TargetSize(1920, 1000) == new PixelSize(1920, 800), "Full HD gives 1920 x 800");
+Check(AlbionWindowGeometry.TargetSize(2560, 1353) == new PixelSize(2560, 1066), "1440p gives 2560 x 1066");
+Check(AlbionWindowGeometry.TargetSize(3840, 2000) == new PixelSize(3840, 1600), "4K gives 3840 x 1600");
+Check(AlbionWindowGeometry.TargetSize(1366, 690) == new PixelSize(1366, 568), "notebook 1366 keeps 2.40:1");
+Check(AlbionWindowGeometry.TargetSize(3440, 1350) == new PixelSize(3240, 1350), "ultrawide limited by height");
+Check(AlbionWindowGeometry.TargetSize(1280, 520) is null, "below minimum width after height limit");
+Check(AlbionWindowGeometry.TargetSize(1024, 700) is null, "monitor narrower than minimum");
+foreach (var width in new[] { 1280, 1366, 1600, 1920, 2560, 3440, 3840 })
+{
+    var size = AlbionWindowGeometry.TargetSize(width, 5000)!.Value;
+    Check(size.Height % 2 == 0 && Math.Abs(size.Width / (double)size.Height - 2.4) < 0.01, $"even height and 2.40:1 at {width}");
+}
+
+var profile = AlbionWindowGeometry.FitProfile(fullHd, window, client);
+Check(profile == new PixelRect(-8, 101, 1928, 939), "exact 1920 px client width with window borders");
+var qhd = AlbionWindowGeometry.FitProfile(new PixelRect(0, 0, 2560, 1392), window, client);
+Check(qhd == new PixelRect(-8, 144, 2568, 1248), "1440p with taskbar uses 2560 x 1066");
+Check(AlbionWindowGeometry.FitProfile(new PixelRect(-2560, 0, 0, 1400), window, client)
+    == new PixelRect(-2568, 148, 8, 1252), "negative secondary monitor coordinates");
+Check(AlbionWindowGeometry.FitProfile(new PixelRect(0, 0, 1024, 768), window, client) is null,
+    "monitor narrower than minimum");
+Check(AlbionWindowGeometry.FitProfile(fullHd, window, new PixelRect(99, 100, 500, 500)) is null,
+    "rejects inconsistent native bounds");
+
+// Fixed 1920 x 800 choice: same field of view, fewer pixels.
+Check(AlbionWindowGeometry.Choose(2560, 1353, classic) == classic, "fixed size on 1440p");
+Check(AlbionWindowGeometry.Choose(1366, 690, classic) is null, "fixed size does not fit a notebook");
+Check(AlbionWindowGeometry.FitProfile(new PixelRect(0, 0, 2560, 1392), window, client, classic)
+    == new PixelRect(312, 277, 2248, 1115), "fixed size centered on 1440p");
+
+// Display modes for the NVIDIA driver use the whole monitor and 8-pixel widths.
+Check(AlbionWindowGeometry.DisplayModeSize(2560, 1440, null) == new PixelSize(2560, 1066), "1440p driver mode");
+Check(AlbionWindowGeometry.DisplayModeSize(1920, 1080, null) == classic, "Full HD driver mode");
+Check(AlbionWindowGeometry.DisplayModeSize(3840, 2160, null) == new PixelSize(3840, 1600), "4K driver mode");
+Check(AlbionWindowGeometry.DisplayModeSize(3440, 1440, null) == new PixelSize(3440, 1432), "ultrawide driver mode");
+Check(AlbionWindowGeometry.DisplayModeSize(1366, 768, null) == new PixelSize(1360, 566), "width aligned to 8");
+Check(AlbionWindowGeometry.DisplayModeSize(2560, 1440, classic) == classic, "fixed driver mode");
+Check(AlbionWindowGeometry.DisplayModeSize(1280, 720, classic) is null, "fixed driver mode too large");
+
+// Arguments for the elevated collector survive Windows command-line parsing.
+Check(WindowsCommandLine.Quote("--process_id", "42") == "--process_id 42", "plain arguments");
+Check(WindowsCommandLine.Quote(@"C:\Users\Igor Perini\a.csv") == "\"C:\\Users\\Igor Perini\\a.csv\"", "path with space");
+Check(WindowsCommandLine.Quote(@"C:\dir with space\") == "\"C:\\dir with space\\\\\"", "trailing backslash doubled");
+Check(WindowsCommandLine.Quote("a\"b", "") == "\"a\\\"b\" \"\"", "quote escaped and empty argument kept");
+
 
 static ApoReport Load(string phase)
 {

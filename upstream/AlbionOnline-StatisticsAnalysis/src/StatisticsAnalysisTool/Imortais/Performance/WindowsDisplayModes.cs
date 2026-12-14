@@ -4,23 +4,26 @@ namespace StatisticsAnalysisTool.Imortais.Performance;
 
 internal static class WindowsDisplayModes
 {
-    internal const int Width = 1920;
-    internal const int Height = 800;
-
-    internal static bool IsListed(string monitor)
+    internal static bool IsListed(string monitor, PixelSize size)
     {
         for (var index = 0; TryRead(monitor, index, out var mode); index++)
         {
-            if (IsProfile(mode.Width, mode.Height))
+            if (IsProfile(mode.Width, mode.Height, size))
                 return true;
         }
         return false;
     }
 
     internal static bool TryReadCurrent(string monitor, out DisplayMode mode) =>
-        TryRead(monitor, -1, out mode);
+        TryRead(monitor, -1, out mode); // ENUM_CURRENT_SETTINGS
 
-    internal static bool IsProfile(int width, int height) => width == Width && height == Height;
+    // The desktop mode saved by Windows. A fullscreen game changes the current
+    // mode temporarily but not this one, so the profile size stays stable.
+    internal static bool TryReadDesktop(string monitor, out DisplayMode mode) =>
+        TryRead(monitor, -2, out mode); // ENUM_REGISTRY_SETTINGS
+
+    internal static bool IsProfile(int width, int height, PixelSize size) =>
+        width == size.Width && height == size.Height;
 
     private static bool TryRead(string monitor, int index, out DisplayMode mode)
     {
