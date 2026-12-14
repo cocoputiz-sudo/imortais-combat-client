@@ -19,16 +19,55 @@
             </WrapPanel>
             <TextBlock x:Name="WindowStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <Separator Margin="0,14,0,12"/>
-            <TextBlock Text="Benchmark do APO" FontSize="16" Margin="0,0,0,6"/>
-            <TextBlock Text="Importe as rodadas do mesmo cenário. Os arquivos são lidos localmente."
-                       TextWrapping="Wrap"/>
-            <WrapPanel Margin="0,10,0,0">
-                <Button Content="Importar antes" Click="Before_Click" Padding="12,6" Margin="0,0,8,8"/>
-                <Button Content="Importar depois" Click="After_Click" Padding="12,6" Margin="0,0,8,8"/>
+            <TextBlock Text="APO · Diagnóstico e benchmark" FontSize="16" Margin="0,0,0,6"/>
+            <StackPanel x:Name="BenchmarkActions">
+                <TextBlock Text="Use o mesmo cenário nas duas rodadas. A captura dura 60 segundos e começa após 5 segundos para você voltar ao Albion."
+                           TextWrapping="Wrap"/>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button Content="Diagnosticar PC" Click="Scan_Click" Padding="12,6" Margin="0,0,8,8"/>
+                    <TextBlock Text="Cenário" VerticalAlignment="Center" Margin="0,0,6,8"/>
+                    <TextBox x:Name="Scenario" Text="rota-cidade" MaxLength="120" MinWidth="140" Margin="0,0,8,8"
+                             AutomationProperties.Name="Cenário do benchmark"/>
+                    <Button Content="Medir antes" Click="RecordBefore_Click" Padding="12,6" Margin="0,0,8,8"/>
+                    <Button Content="Medir depois" Click="RecordAfter_Click" Padding="12,6" Margin="0,0,8,8"/>
+                </WrapPanel>
+                <WrapPanel>
+                    <Button Content="Importar antes" Click="Before_Click" Padding="12,6" Margin="0,0,8,8"/>
+                    <Button Content="Importar depois" Click="After_Click" Padding="12,6" Margin="0,0,8,8"/>
+                </WrapPanel>
+            </StackPanel>
+            <WrapPanel>
+                <Button x:Name="CancelCapture" Content="Cancelar medição" Click="CancelCapture_Click" IsEnabled="False"
+                        Padding="12,6" Margin="0,0,8,8"/>
+                <Button Content="Abrir relatórios locais" Click="OpenApoFolder_Click" Padding="12,6" Margin="0,0,8,8"/>
             </WrapPanel>
-            <TextBlock x:Name="BeforeStatus" Text="Antes · aguardando relatório" TextWrapping="Wrap" Margin="0,2"/>
-            <TextBlock x:Name="AfterStatus" Text="Depois · aguardando relatório" TextWrapping="Wrap" Margin="0,2"/>
+            <TextBlock x:Name="ApoStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="BeforeStatus" Text="Antes · aguardando medição" TextWrapping="Wrap" Margin="0,2"/>
+            <TextBlock x:Name="AfterStatus" Text="Depois · aguardando medição" TextWrapping="Wrap" Margin="0,2"/>
             <TextBlock x:Name="ReportStatus" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+            <Separator Margin="0,14,0,12"/>
+            <TextBlock Text="Perfil de teste" FontSize="16" Margin="0,0,0,6"/>
+            <TextBlock Text="Registre um ajuste por rodada. A alteração e a restauração são feitas pelo menu do Albion."
+                       TextWrapping="Wrap"/>
+            <WrapPanel Margin="0,8,0,0">
+                <StackPanel Margin="0,0,8,8">
+                    <TextBlock Text="Ajuste"/>
+                    <TextBox x:Name="ProfileSetting" MaxLength="120" MinWidth="140" AutomationProperties.Name="Ajuste"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,8">
+                    <TextBlock Text="Valor original"/>
+                    <TextBox x:Name="ProfileOriginal" MaxLength="120" MinWidth="100" AutomationProperties.Name="Valor original"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,8">
+                    <TextBlock Text="Valor em teste"/>
+                    <TextBox x:Name="ProfileCandidate" MaxLength="120" MinWidth="100" AutomationProperties.Name="Valor em teste"/>
+                </StackPanel>
+            </WrapPanel>
+            <WrapPanel>
+                <Button Content="Salvar perfil" Click="SaveProfile_Click" Padding="12,6" Margin="0,0,8,8"/>
+                <Button Content="Consultar valor original" Click="RestoreProfile_Click" Padding="12,6" Margin="0,0,8,8"/>
+            </WrapPanel>
+            <TextBlock x:Name="ProfileStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

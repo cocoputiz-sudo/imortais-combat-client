@@ -6,5 +6,6 @@
   <ItemGroup>
     <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/Performance/WindowsDisplayModes.cs" Link="WindowsDisplayModes.cs" />
     <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/Performance/ApoReport.cs" Link="ApoReport.cs" />
+    <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/Performance/ApoBenchmark.cs" Link="ApoBenchmark.cs" />
   </ItemGroup>
 </Project>

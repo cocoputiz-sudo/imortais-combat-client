@@ -27,6 +27,12 @@ if ($p.ExitCode -ne 0) { throw "v0.7.5 installer returned $($p.ExitCode)" }
 if ((Get-Item $exePath).VersionInfo.FileVersion -notlike "0.7.5*") {
  throw "Upgrade did not replace v0.7.4 with v0.7.5 in-place"
 }
+$collector = Join-Path $installRoot "APO\PresentMon.exe"
+if (!(Test-Path -LiteralPath $collector)) { throw "APO collector missing from installed package" }
+if (!(Test-Path -LiteralPath (Join-Path $installRoot "APO\PresentMon.LICENSE.txt"))) { throw "PresentMon license missing" }
+if ((Get-FileHash -LiteralPath $collector -Algorithm SHA256).Hash -ne "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a") {
+ throw "Installed APO collector is not the pinned upstream binary"
+}
 $json = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 if ($json.AgentKey -ne "test-upgrade-preserved" -or $json.DeviceId -ne "qa-upgrade") {
  throw "Upgrade damaged normal telemetry pairing"

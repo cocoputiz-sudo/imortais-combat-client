@@ -7,6 +7,7 @@ $exe = Join-Path $AppDir "IMORTAIS-Combat-Client.exe"
 if (-not (Test-Path -LiteralPath $exe)) { throw "Application EXE missing" }
 $ver = (Get-Item -LiteralPath $exe).VersionInfo.FileVersion
 if ($ver -notlike "0.7.5*") { throw "Expected v0.7.5 executable; got $ver" }
+& (Join-Path $PSScriptRoot "stage-icc-presentmon.ps1") -AppDir $AppDir
 
 function Find-Inno {
   $cmd = Get-Command "iscc.exe" -ErrorAction SilentlyContinue

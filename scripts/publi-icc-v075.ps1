@@ -190,6 +190,7 @@ try{
     Write-Host "Compilando release com a chave pública Ed25519 real..." -ForegroundColor Cyan
     & $dotnet publish $ProjectFile -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:LocalInstallerBuild=false -p:RequireNetSparkleEd25519PublicKey=true "-p:NetSparkleEd25519PublicKey=$($env:SPARKLE_PUBLIC_KEY)" -o $DistDir
     if($LASTEXITCODE -ne 0){throw "dotnet publish falhou"}
+    & (Join-Path $WorkRoot "scripts/stage-icc-presentmon.ps1") -AppDir $DistDir
     $ExeFile=Join-Path $DistDir "IMORTAIS-Combat-Client.exe"
     if(-not (Test-Path -LiteralPath $ExeFile)){throw "Executável não gerado"}
     $fileVersion=(Get-Item $ExeFile).VersionInfo.FileVersion

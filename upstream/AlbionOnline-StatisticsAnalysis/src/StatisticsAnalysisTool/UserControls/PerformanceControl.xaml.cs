@@ -31,6 +31,7 @@ public partial class PerformanceControl
 
     internal void RestoreOnClose()
     {
+        _capture?.Cancel();
         _timer.Stop();
         try
         {
@@ -76,7 +77,7 @@ public partial class PerformanceControl
 
     private void TestMode_Click(object sender, RoutedEventArgs e)
     {
-        if (Monitors.SelectedItem is not MonitorChoice monitor)
+        if (_capture is not null || _scanning || Monitors.SelectedItem is not MonitorChoice monitor)
             return;
         if (WindowsDisplayModes.IsListed(monitor.DeviceName))
         {
@@ -170,7 +171,9 @@ public partial class PerformanceControl
 
     private void UpdateTrialControls()
     {
-        TestMode.IsEnabled = CheckMode.IsEnabled = Monitors.IsEnabled = !_trial.IsPending;
+        CheckMode.IsEnabled = Monitors.IsEnabled = !_trial.IsPending;
+        TestMode.IsEnabled = !_trial.IsPending && _capture is null && !_scanning;
+        UpdateApoControls();
         TrialActions.Visibility = _trial.IsPending ? Visibility.Visible : Visibility.Collapsed;
         SaveMode.IsEnabled = false;
     }
@@ -202,17 +205,7 @@ public partial class PerformanceControl
             var report = ApoReport.Read(file);
             if (report.Phase != phase)
                 throw new InvalidDataException("O relatório não corresponde à fase " + phase + ".");
-            if (phase == "antes")
-            {
-                _before = report;
-                BeforeStatus.Text = "Antes · " + Path.GetFileName(dialog.FileName);
-            }
-            else
-            {
-                _after = report;
-                AfterStatus.Text = "Depois · " + Path.GetFileName(dialog.FileName);
-            }
-            UpdateReport();
+            SetReport(phase, report, dialog.FileName);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
             JsonException or KeyNotFoundException or InvalidOperationException or FormatException)

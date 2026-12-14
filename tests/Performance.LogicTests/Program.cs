@@ -36,3 +36,29 @@ Check(original.Incompatibility(candidate with { Source = "FFprobe/intervalo do v
     "rejects a different source");
 Check(original.Incompatibility(candidate with { Duration = 90 }) is not null, "rejects unequal durations");
 Check(candidate.Incompatibility(original) is not null, "rejects reversed phases");
+
+var scratch = Path.Combine(Path.GetTempPath(), "icc-apo-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(scratch);
+try
+{
+    var csv = Path.Combine(scratch, "presentmon.csv");
+    var report = Path.Combine(scratch, "antes.json");
+    using (var writer = File.CreateText(csv))
+    {
+        writer.WriteLine("Application,ProcessID,SwapChainAddress,MsBetweenPresents");
+        writer.WriteLine("Albion-Online.exe,42,0x1,0");
+        for (var frame = 0; frame < 3000; frame++)
+            writer.WriteLine("Albion-Online.exe,42,0x1,20");
+        writer.WriteLine("Albion-Online.exe,42,0x2,1000");
+        writer.WriteLine("Other.exe,99,0x1,9999");
+    }
+    var captured = ApoBenchmark.Analyze(csv, 42, "desktop", "cidade", "antes", report);
+    Check(captured.Fps == 50 && captured.Low == 50 && captured.P99 == 20 && captured.Peaks == 0,
+        "PresentMon stream makes exact native benchmark metrics");
+    using var file = File.OpenRead(report);
+    Check(ApoReport.Read(file) == captured, "native JSON remains importable");
+}
+finally
+{
+    Directory.Delete(scratch, recursive: true);
+}
