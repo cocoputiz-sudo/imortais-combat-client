@@ -51,8 +51,9 @@ try
             writer.WriteLine("Albion-Online.exe,42,0x1,20");
         writer.WriteLine("Albion-Online.exe,42,0x2,1000");
         writer.WriteLine("Other.exe,99,0x1,9999");
+        writer.WriteLine("Other.exe,42,0x1,9999");
     }
-    var captured = ApoBenchmark.Analyze(csv, 42, "desktop", "cidade", "antes", report);
+    var captured = ApoBenchmark.Analyze(csv, 42, "Albion-Online.exe", "desktop", "cidade", "antes", report);
     Check(captured.Fps == 50 && captured.Low == 50 && captured.P99 == 20 && captured.Peaks == 0,
         "PresentMon stream makes exact native benchmark metrics");
     using var file = File.OpenRead(report);

@@ -70,6 +70,11 @@ public partial class PerformanceControl
         try
         {
             var capture = await ApoCapture.RecordAsync(scenario, phase, cancellation.Token);
+            if (phase == "antes")
+            {
+                _after = null;
+                AfterStatus.Text = "Depois · aguardando medição";
+            }
             SetReport(phase, capture.Report, capture.Path);
             ApoStatus.Text = "Captura concluída. O CSV e o relatório foram salvos localmente.";
         }

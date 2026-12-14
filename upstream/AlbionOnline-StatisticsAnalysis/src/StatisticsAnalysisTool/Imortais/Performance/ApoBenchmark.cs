@@ -10,7 +10,7 @@ namespace StatisticsAnalysisTool.Imortais.Performance;
 
 internal static class ApoBenchmark
 {
-    internal static ApoReport Analyze(string csv, int pid, string machine, string scenario, string phase, string output)
+    internal static ApoReport Analyze(string csv, int pid, string executable, string machine, string scenario, string phase, string output)
     {
         using var file = File.OpenRead(csv);
         if (file.Length > 64 * 1024 * 1024)
@@ -19,10 +19,11 @@ internal static class ApoBenchmark
         using var parser = new TextFieldParser(file);
         parser.SetDelimiters(",");
         var headers = parser.ReadFields() ?? [];
+        var application = Array.IndexOf(headers, "Application");
         var process = Array.IndexOf(headers, "ProcessID");
         var chain = Array.IndexOf(headers, "SwapChainAddress");
         var frametime = Array.IndexOf(headers, "MsBetweenPresents");
-        if (process < 0 || chain < 0 || frametime < 0)
+        if (application < 0 || process < 0 || chain < 0 || frametime < 0)
             throw new InvalidDataException("O PresentMon não gerou colunas de frametime compatíveis.");
 
         var target = pid.ToString(CultureInfo.InvariantCulture);
@@ -31,6 +32,7 @@ internal static class ApoBenchmark
         {
             var row = parser.ReadFields();
             if (row is null || row.Length != headers.Length || row[process] != target ||
+                !string.Equals(Path.GetFileName(row[application]), executable, StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(row[chain]))
                 continue;
 

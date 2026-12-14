@@ -70,7 +70,8 @@ internal static class ApoCapture
         }
 
         cancellation.ThrowIfCancellationRequested();
-        var report = ApoBenchmark.Analyze(csv, pid, Environment.MachineName, scenario, phase, output);
+        var report = ApoBenchmark.Analyze(csv, pid, AlbionGameProcessMonitor.AlbionGameProcessName + ".exe",
+            Environment.MachineName, scenario, phase, output);
         return (report, output);
     }
 
