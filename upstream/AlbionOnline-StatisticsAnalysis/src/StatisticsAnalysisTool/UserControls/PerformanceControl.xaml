@@ -1,10 +1,36 @@
 <UserControl x:Class="StatisticsAnalysisTool.UserControls.PerformanceControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <!-- Without these the tab inherits black text on the dark theme. -->
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource SolidColorBrush.Text.3}"/>
+        </Style>
+        <Style x:Key="Perf.Title" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource SolidColorBrush.Text.1}"/>
+        </Style>
+        <Style x:Key="Perf.Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource SolidColorBrush.Text.1}"/>
+        </Style>
+        <Style x:Key="Perf.Subsection" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource SolidColorBrush.Text.2}"/>
+        </Style>
+        <Style x:Key="Perf.Status" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,2,0,2"/>
+            <Setter Property="Foreground" Value="{StaticResource SolidColorBrush.Accent.Blue.2}"/>
+        </Style>
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="20" MaxWidth="840" HorizontalAlignment="Left">
-            <TextBlock Text="Desempenho do Albion" FontSize="24" FontWeight="SemiBold"/>
-            <TextBlock Text="Visão ampliada · 2,40:1" FontSize="16" Margin="0,20,0,4"/>
+            <TextBlock Text="Desempenho do Albion" Style="{StaticResource Perf.Title}"/>
+            <TextBlock Text="Visão ampliada · 2,40:1" Style="{StaticResource Perf.Section}" Margin="0,20,0,4"/>
             <TextBlock Text="O Albion mantém a altura do campo de visão e amplia a largura, então a proporção 2,40:1 mostra mais do mapa para os lados. O tamanho proporcional usa a largura do monitor (1920 × 800 em Full HD, 2560 × 1066 em 1440p) e fica mais nítido. O 1920 × 800 mostra a mesma área com menos pixels, o que dá mais FPS em monitores maiores que Full HD."
                        TextWrapping="Wrap"/>
             <WrapPanel Margin="0,10,0,0">
@@ -15,7 +41,7 @@
                     <ComboBoxItem Content="1920 × 800 (mais FPS)"/>
                 </ComboBox>
             </WrapPanel>
-            <TextBlock Text="Tela cheia · placas NVIDIA" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,4"/>
+            <TextBlock Text="Tela cheia · placas NVIDIA" Style="{StaticResource Perf.Subsection}" Margin="0,8,0,4"/>
             <TextBlock Text="Cadastra o modo no driver do monitor. O teste muda a tela por até 15 segundos e volta sozinho se você não salvar. Depois, selecione o modo em Configurações → Gráficos → Resolução do Albion."
                        TextWrapping="Wrap"/>
             <WrapPanel Margin="0,10,0,0">
@@ -28,17 +54,17 @@
                 <Button x:Name="SaveMode" Content="Salvar modo e voltar" Click="SaveMode_Click" Padding="12,6" Margin="0,0,8,8"/>
                 <Button Content="Cancelar e restaurar" Click="CancelMode_Click" Padding="12,6" Margin="0,0,8,8"/>
             </WrapPanel>
-            <TextBlock x:Name="WindowStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-            <TextBlock Text="Modo janela · qualquer placa" FontSize="14" FontWeight="SemiBold" Margin="0,14,0,4"/>
+            <TextBlock x:Name="WindowStatus" Style="{StaticResource Perf.Status}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="Modo janela · qualquer placa" Style="{StaticResource Perf.Subsection}" Margin="0,14,0,4"/>
             <TextBlock Text="No Albion, selecione modo Janela e deixe o jogo desmaximizado. O Client ajusta a área útil da janela e confere o resultado por até 3 segundos."
                        TextWrapping="Wrap"/>
             <WrapPanel x:Name="WindowActions" Margin="0,10,0,0">
                 <Button Content="Aplicar 2,40:1 na janela" Click="ApplyWindow_Click" Padding="12,6" Margin="0,0,8,8"/>
                 <Button Content="Restaurar janela anterior" Click="RestoreWindow_Click" Padding="12,6" Margin="0,0,8,8"/>
             </WrapPanel>
-            <TextBlock x:Name="WindowModeStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="WindowModeStatus" Style="{StaticResource Perf.Status}" AutomationProperties.LiveSetting="Polite"/>
             <Separator Margin="0,14,0,12"/>
-            <TextBlock Text="APO · Diagnóstico e benchmark" FontSize="16" Margin="0,0,0,6"/>
+            <TextBlock Text="APO · Diagnóstico e benchmark" Style="{StaticResource Perf.Section}" Margin="0,0,0,6"/>
             <StackPanel x:Name="BenchmarkActions">
                 <TextBlock Text="Use o mesmo cenário nas duas rodadas. O Windows pede permissão para o coletor de quadros a cada medição. A captura dura 60 segundos e começa 5 segundos depois da permissão, para você voltar ao Albion."
                            TextWrapping="Wrap"/>
@@ -60,12 +86,12 @@
                         Padding="12,6" Margin="0,0,8,8"/>
                 <Button Content="Abrir relatórios locais" Click="OpenApoFolder_Click" Padding="12,6" Margin="0,0,8,8"/>
             </WrapPanel>
-            <TextBlock x:Name="ApoStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="ApoStatus" Style="{StaticResource Perf.Status}" AutomationProperties.LiveSetting="Polite"/>
             <TextBlock x:Name="BeforeStatus" Text="Antes · aguardando medição" TextWrapping="Wrap" Margin="0,2"/>
             <TextBlock x:Name="AfterStatus" Text="Depois · aguardando medição" TextWrapping="Wrap" Margin="0,2"/>
-            <TextBlock x:Name="ReportStatus" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="ReportStatus" Style="{StaticResource Perf.Status}" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
             <Separator Margin="0,14,0,12"/>
-            <TextBlock Text="Perfil de teste" FontSize="16" Margin="0,0,0,6"/>
+            <TextBlock Text="Perfil de teste" Style="{StaticResource Perf.Section}" Margin="0,0,0,6"/>
             <TextBlock Text="Registre um ajuste por rodada. A alteração e a restauração são feitas pelo menu do Albion."
                        TextWrapping="Wrap"/>
             <WrapPanel Margin="0,8,0,0">
@@ -86,7 +112,7 @@
                 <Button Content="Salvar perfil" Click="SaveProfile_Click" Padding="12,6" Margin="0,0,8,8"/>
                 <Button Content="Consultar valor original" Click="RestoreProfile_Click" Padding="12,6" Margin="0,0,8,8"/>
             </WrapPanel>
-            <TextBlock x:Name="ProfileStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="ProfileStatus" Style="{StaticResource Perf.Status}" AutomationProperties.LiveSetting="Polite"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
