@@ -6,6 +6,21 @@ using System.Threading;
 
 namespace StatisticsAnalysisTool.Imortais.Highlights;
 
+// The replay buffer only needs room for RingDuration at the encoder's mean bitrate plus
+// headroom for bursts in heavy fights. A fixed 192 MiB stayed resident even at 30 fps.
+internal static class HighlightRingSizing
+{
+    internal const int MinimumBytes=64*1024*1024;
+    internal const int MaximumBytes=192*1024*1024;
+
+    internal static int VideoRingBytes(int bitrate,TimeSpan duration)
+    {
+        if(bitrate<=0||duration<=TimeSpan.Zero)return MaximumBytes;
+        var bytes=(long)Math.Ceiling(bitrate/8.0*duration.TotalSeconds*1.25);
+        return (int)Math.Clamp(bytes,MinimumBytes,MaximumBytes);
+    }
+}
+
 internal static class HighlightTimeline
 {
     public readonly record struct AudioClipBounds(long Start100Ns,long End100Ns);

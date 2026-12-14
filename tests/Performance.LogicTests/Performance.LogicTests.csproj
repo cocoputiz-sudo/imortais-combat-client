@@ -6,5 +6,7 @@
   <ItemGroup>
     <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/Performance/AlbionWindowGeometry.cs" Link="AlbionWindowGeometry.cs" />
     <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/Performance/ApoReport.cs" Link="ApoReport.cs" />
+    <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Localization/GameLocalizationStore.cs" Link="GameLocalizationStore.cs" />
+    <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/Highlights/HighlightLogic.cs" Link="HighlightLogic.cs" />
   </ItemGroup>
 </Project>
