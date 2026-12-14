@@ -180,6 +180,12 @@ jobs:
           dotnet run --project tests/GuildIdentity.LogicTests/GuildIdentity.LogicTests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw "Guild identity tests failed" }
 
+      - name: Testar regras do loot enviado ao War Room
+        shell: pwsh
+        run: |
+          dotnet run --project tests/LootLogger.LogicTests/LootLogger.LogicTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "Loot logger logic tests failed" }
+
       - name: Testar perfil da janela e importação APO
         shell: pwsh
         run: |

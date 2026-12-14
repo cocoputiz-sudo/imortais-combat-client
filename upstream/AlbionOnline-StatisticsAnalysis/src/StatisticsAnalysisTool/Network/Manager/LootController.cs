@@ -31,6 +31,7 @@ public class LootController : ILootController
     private readonly HashSet<long> _recordedLocalLootObjectIds = [];
     private Loot _lastLootedItem;
     private Loot _lastComparedLootedItem;
+    private Loot _lastWarRoomLoot;
 
     private const int MaxLoot = 5000;
 
@@ -151,6 +152,14 @@ public class LootController : ILootController
             return;
         }
 
+        var item = ItemController.GetItemByIndex(loot.ItemIndex);
+        var lootedByUser = _trackingController.EntityController.GetEntity(loot.LootedByName);
+        var clusterName = ClusterController.GetCurrentClusterDisplayName();
+
+        // O War Room recebe o loot antes dos filtros da aba de log: pausar o registro,
+        // "só loot da party" ou desligar "loot de jogador" mudam só a tela deste PC.
+        SendLootToWarRoom(loot, item, lootedByUser?.Value?.Guild, clusterName);
+
         if (!_mainWindowViewModel.LoggingBindings.IsLoggingTrackingActive)
         {
             return;
@@ -175,10 +184,14 @@ public class LootController : ILootController
 
         _lastLootedItem = loot;
 
-        var item = ItemController.GetItemByIndex(loot.ItemIndex);
-        var lootedByUser = _trackingController.EntityController.GetEntity(loot.LootedByName);
+        if (item == null)
+        {
+            // A tela precisa do item; o War Room já recebeu com o índice.
+            Log.Warning("Loot com item fora da lista local (index {ItemIndex}); enviado ao War Room sem nome", loot.ItemIndex);
+            return;
+        }
+
         var lootedFromUser = _trackingController.EntityController.GetEntity(loot.LootedFromName);
-        var clusterName = ClusterController.GetCurrentClusterDisplayName();
 
         var notification = SetNotificationAsync(loot.LootedByName, loot.LootedFromName,
             lootedByUser?.Value?.Guild, lootedByUser?.Value?.Alliance,
@@ -202,15 +215,6 @@ public class LootController : ILootController
         });
 
         _mainWindowViewModel.LoggingBindings.LootLoggerStats.RecordLoot(loot, item);
-
-        ImortaisEventBridge.Loot(
-            loot.LootedByName,
-            lootedByUser?.Value?.Guild,
-            loot.LootedFromName,
-            item.UniqueName,
-            loot.Quantity,
-            Convert.ToDouble(item.AverageEstMarketValue),
-            clusterName);
 
         OnAddLoot?.Invoke(loot.LootedByName, loot.Quantity);
 
@@ -240,41 +244,50 @@ public class LootController : ILootController
         }
     }
 
-    private bool IsLastLootedItem(Loot loot)
+    private void SendLootToWarRoom(Loot loot, Item item, string lootedByGuild, string clusterName)
     {
-        var lastItem = _lastLootedItem;
-
-        if (_lastLootedItem == null)
+        try
         {
-            return false;
+            if (!ImortaisLootRules.ShouldSendToWarRoom(loot.IsSilver, loot.IsTrash, IsMobLoot(loot),
+                    _mainWindowViewModel.LoggingBindings.IsTrackingMobLoot))
+            {
+                return;
+            }
+
+            if (ImortaisLootRules.IsSamePickup(ToLootKey(_lastWarRoomLoot), ToLootKey(loot).Value))
+            {
+                return;
+            }
+
+            _lastWarRoomLoot = loot;
+
+            ImortaisEventBridge.Loot(
+                loot.LootedByName,
+                lootedByGuild,
+                loot.LootedFromName,
+                ImortaisLootRules.ItemNameForWarRoom(item?.UniqueName, loot.ItemIndex),
+                loot.Quantity,
+                item == null ? 0d : Convert.ToDouble(item.AverageEstMarketValue),
+                clusterName,
+                loot.ItemIndex);
         }
-
-        double secondsDifference = Math.Abs((lastItem.UtcPickupTime - (loot?.UtcPickupTime ?? DateTime.MinValue)).TotalSeconds);
-        var isSameTimeArea = secondsDifference <= 2;
-
-        return lastItem.ItemIndex == loot?.ItemIndex
-               && lastItem.Quantity == loot.Quantity
-               && lastItem.LootedFromName == loot.LootedFromName
-               && isSameTimeArea;
+        catch (Exception e)
+        {
+            DebugConsole.WriteError(MethodBase.GetCurrentMethod()?.DeclaringType, e);
+            Log.Error(e, "{message}", MethodBase.GetCurrentMethod()?.DeclaringType);
+        }
     }
+
+    private static ImortaisLootRules.LootKey? ToLootKey(Loot loot)
+        => loot == null
+            ? null
+            : new ImortaisLootRules.LootKey(loot.LootedByName, loot.LootedFromName, loot.ItemIndex, loot.Quantity, loot.UtcPickupTime);
+
+    private bool IsLastLootedItem(Loot loot)
+        => loot != null && ImortaisLootRules.IsSamePickup(ToLootKey(_lastLootedItem), ToLootKey(loot).Value);
 
     private bool IsLastComparedLootedItem(Loot loot)
-    {
-        var lastItem = _lastComparedLootedItem;
-
-        if (_lastComparedLootedItem == null)
-        {
-            return false;
-        }
-
-        double secondsDifference = Math.Abs((lastItem.UtcPickupTime - (loot?.UtcPickupTime ?? DateTime.MinValue)).TotalSeconds);
-        var isSameTimeArea = secondsDifference <= 2;
-
-        return lastItem.ItemIndex == loot?.ItemIndex
-               && lastItem.Quantity == loot.Quantity
-               && lastItem.LootedFromName == loot.LootedFromName
-               && isSameTimeArea;
-    }
+        => loot != null && ImortaisLootRules.IsSamePickup(ToLootKey(_lastComparedLootedItem), ToLootKey(loot).Value);
 
     public void ClearLootLogger()
     {
@@ -334,15 +347,16 @@ public class LootController : ILootController
     }
 
     private bool IsLootSourceTrackingEnabled(Loot loot)
+        => IsMobLoot(loot)
+            ? _mainWindowViewModel.LoggingBindings.IsTrackingMobLoot
+            : _mainWindowViewModel.LoggingBindings.IsTrackingPlayerLoot;
+
+    private static bool IsMobLoot(Loot loot)
     {
         var lootedFromName = loot.LootedFromName ?? string.Empty;
         var localizedMobName = LocalizationController.Translation("MOB");
-        var isMobLoot = string.Equals(lootedFromName, "MOB", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(lootedFromName, localizedMobName, StringComparison.OrdinalIgnoreCase);
-
-        return isMobLoot
-            ? _mainWindowViewModel.LoggingBindings.IsTrackingMobLoot
-            : _mainWindowViewModel.LoggingBindings.IsTrackingPlayerLoot;
+        return string.Equals(lootedFromName, "MOB", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(lootedFromName, localizedMobName, StringComparison.OrdinalIgnoreCase);
     }
 
     public string GetLootLoggerObjectsAsCsv()

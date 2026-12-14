@@ -1,5 +1,6 @@
 ﻿using Serilog;
 using StatisticsAnalysisTool.Common;
+using StatisticsAnalysisTool.Imortais;
 using StatisticsAnalysisTool.Localization;
 using StatisticsAnalysisTool.Models.NetworkModel;
 using System;
@@ -51,7 +52,8 @@ public class GrabbedLootEvent
             Loot = new Loot()
             {
                 LootedFromName = _lootedFromName,
-                IsTrash = ItemController.IsTrash(_itemIndex) && !_isSilver,
+                // Item fora da lista local não é lixo: antes era descartado aqui sem aviso.
+                IsTrash = ImortaisLootRules.IsKnownTrash(ItemController.GetItemByIndex(_itemIndex)?.UniqueName, _isSilver),
                 ItemIndex = _itemIndex,
                 LootedByName = _looterByName,
                 IsSilver = _isSilver,

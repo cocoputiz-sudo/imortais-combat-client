@@ -698,7 +698,7 @@ public static class ImortaisEventBridge
         }
     }
 
-    public static void Loot(string lootedBy, string? lootedByGuild, string lootedFrom, string itemUniqueName, int quantity, double estimatedValue, string? clusterName)
+    public static void Loot(string lootedBy, string? lootedByGuild, string lootedFrom, string itemUniqueName, int quantity, double estimatedValue, string? clusterName, int itemIndex)
     {
         Enqueue(new ImortaisTelemetryEvent
         {
@@ -710,6 +710,7 @@ public static class ImortaisEventBridge
                 ["lootedByGuild"] = lootedByGuild,
                 ["lootedFrom"] = lootedFrom,
                 ["item"] = itemUniqueName,
+                ["itemIndex"] = itemIndex,
                 ["quantity"] = quantity,
                 ["estimatedValue"] = estimatedValue,
                 ["cluster"] = clusterName
