@@ -34,6 +34,7 @@ public class Culture
         });
 
         SettingsController.CurrentSettings.CurrentCultureIetfLanguageTag = cultureInfo.IetfLanguageTag;
+        LocalizationController.EnsureGameLanguageLoaded(cultureInfo.IetfLanguageTag);
     }
 
     public static CultureInfo GetCultureByIetfLanguageTag(string ietfLanguageTag)

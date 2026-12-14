@@ -7,7 +7,6 @@ using StatisticsAnalysisTool.ViewModels;
 using StatisticsAnalysisTool.Views;
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -23,7 +22,9 @@ public class LocalizationController
 {
     private const string EnglishCultureName = "en-US";
     private static readonly Dictionary<string, Dictionary<string, string>> Translations = new(StringComparer.OrdinalIgnoreCase);
-    private static ImmutableDictionary<string, ImmutableDictionary<string, string>> _gameLocalizations = ImmutableDictionary<string, ImmutableDictionary<string, string>>.Empty;
+    private static GameLocalizationStore _gameLocalizations = GameLocalizationStore.Empty;
+    private static string _gameLocalizationFilePath;
+    private static int _gameLocalizationReloadRunning;
 
     public static bool Init()
     {
@@ -170,16 +171,7 @@ public class LocalizationController
             return [];
         }
 
-        var gameLoc = Volatile.Read(ref _gameLocalizations);
-        if (gameLoc == null || !gameLoc.TryGetValue(key, out var languageTranslations))
-        {
-            return [];
-        }
-
-        return languageTranslations.Values
-            .Where(translation => !string.IsNullOrWhiteSpace(translation))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        return Volatile.Read(ref _gameLocalizations).AllTranslations(key);
     }
 
     private static bool TryGetTranslationText(string culture, string key, out string translationText)
@@ -204,19 +196,7 @@ public class LocalizationController
 
     private static bool TryGetGameTranslationText(string culture, string key, out string translationText)
     {
-        translationText = string.Empty;
-
-        var gameLoc = Volatile.Read(ref _gameLocalizations);
-        if (gameLoc != null
-            && gameLoc.TryGetValue(key, out var languageTranslations)
-            && languageTranslations.TryGetValue(culture, out var gameTranslation)
-            && !string.IsNullOrEmpty(gameTranslation))
-        {
-            translationText = gameTranslation;
-            return true;
-        }
-
-        return false;
+        return Volatile.Read(ref _gameLocalizations).TryGet(culture, key, out translationText);
     }
 
     private static bool TryGetConfiguredTranslationText(string culture, string key, out string translationText)
@@ -303,21 +283,30 @@ public class LocalizationController
 
     #region Load game data localization
 
+    // Only the interface language and English are kept (see GameLocalizationStore).
+    private static ISet<string> GameLanguagesToKeep()
+    {
+        return GameLocalizationStore.LanguagesToKeep(
+            SettingsController.CurrentSettings?.CurrentCultureIetfLanguageTag,
+            EnglishCultureName,
+            Settings.Default.DefaultLanguageCultureName);
+    }
+
     public static Task SetGameLocalizationsAsync(IReadOnlyDictionary<string, Dictionary<string, string>> allTu)
     {
-        return Task.Run(() => SetGameLocalizations(allTu));
+        var languages = GameLanguagesToKeep();
+        return Task.Run(() => Interlocked.Exchange(ref _gameLocalizations, GameLocalizationStore.FromUnits(allTu, languages)));
     }
 
     public static async Task SetGameLocalizationsFromXmlFileAsync(string filePath)
     {
         if (!File.Exists(filePath))
         {
-            Interlocked.Exchange(ref _gameLocalizations, ImmutableDictionary<string, ImmutableDictionary<string, string>>.Empty);
+            Interlocked.Exchange(ref _gameLocalizations, GameLocalizationStore.Empty);
             return;
         }
 
-        var allTu = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
-
+        _gameLocalizationFilePath = filePath;
         await using var stream = new FileStream(
             filePath,
             FileMode.Open,
@@ -326,67 +315,37 @@ public class LocalizationController
             65536,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings
-        {
-            Async = true,
-            IgnoreWhitespace = true
-        });
-
-        string currentTuId = null;
-        Dictionary<string, string> currentLanguages = null;
-
-        while (await reader.ReadAsync().ConfigureAwait(false))
-        {
-            switch (reader.NodeType)
-            {
-                case XmlNodeType.Element:
-                    if (reader.Name == "tu")
-                    {
-                        currentTuId = reader.GetAttribute("tuid") ?? string.Empty;
-                        currentLanguages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    }
-                    else if (reader.Name == "tuv" && currentTuId != null)
-                    {
-                        var lang = reader.GetAttribute("xml:lang");
-                        if (!string.IsNullOrEmpty(lang) && await reader.ReadAsync().ConfigureAwait(false) && reader.Name == "seg")
-                        {
-                            var text = await reader.ReadElementContentAsStringAsync().ConfigureAwait(false);
-                            currentLanguages![lang] = text;
-                        }
-                    }
-                    break;
-
-                case XmlNodeType.EndElement:
-                    if (reader.Name == "tu" && currentTuId != null)
-                    {
-                        allTu[currentTuId] = currentLanguages;
-                        currentTuId = null;
-                        currentLanguages = null;
-                    }
-                    break;
-            }
-        }
-
-        await SetGameLocalizationsAsync(allTu).ConfigureAwait(false);
+        var store = await GameLocalizationStore.FromXmlAsync(stream, GameLanguagesToKeep()).ConfigureAwait(false);
+        Interlocked.Exchange(ref _gameLocalizations, store);
     }
 
-    private static void SetGameLocalizations(IReadOnlyDictionary<string, Dictionary<string, string>> allTu)
+    // After the interface language changes, reads the game texts of the new language from
+    // the localization file already on disk. Until then English is shown as before.
+    public static void EnsureGameLanguageLoaded(string culture)
     {
-        if (allTu is null || allTu.Count == 0)
+        var filePath = _gameLocalizationFilePath;
+        if (string.IsNullOrWhiteSpace(culture) || string.IsNullOrEmpty(filePath) ||
+            Volatile.Read(ref _gameLocalizations).HasLanguage(culture) ||
+            Interlocked.Exchange(ref _gameLocalizationReloadRunning, 1) == 1)
         {
-            Interlocked.Exchange(ref _gameLocalizations, ImmutableDictionary<string, ImmutableDictionary<string, string>>.Empty);
             return;
         }
 
-        var outer = ImmutableDictionary.CreateBuilder<string, ImmutableDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var (key, langs) in allTu)
+        _ = Task.Run(async () =>
         {
-            var inner = langs.ToImmutableDictionary(kv => kv.Key, kv => kv.Value ?? string.Empty, StringComparer.OrdinalIgnoreCase);
-            outer[key] = inner;
-        }
-
-        Interlocked.Exchange(ref _gameLocalizations, outer.ToImmutable());
+            try
+            {
+                await SetGameLocalizationsFromXmlFileAsync(filePath).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                Log.Warning(e, "{message}: game localization reload failed", MethodBase.GetCurrentMethod()?.DeclaringType);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _gameLocalizationReloadRunning, 0);
+            }
+        });
     }
 
     #endregion

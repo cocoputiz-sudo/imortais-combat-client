@@ -16,7 +16,7 @@ namespace StatisticsAnalysisTool.Imortais.Highlights;
 
 internal sealed class WindowsHighlightCaptureSession : IDisposable
 {
-    public const int RingCapacityBytes = 192 * 1024 * 1024;
+    public const int RingCapacityBytes = HighlightRingSizing.MaximumBytes;
     public static readonly TimeSpan RingDuration = TimeSpan.FromSeconds(150);
     public static readonly TimeSpan TestReplayDuration = TimeSpan.FromSeconds(120);
     public static readonly TimeSpan TestReplayPostRoll = TimeSpan.FromSeconds(15);
@@ -171,7 +171,7 @@ internal sealed class WindowsHighlightCaptureSession : IDisposable
             var inputHeight=Math.Max(2,item.Size.Height);
             var (outputWidth,outputHeight)=FitInside1080p(inputWidth,inputHeight);
 
-            ring=new EncodedSampleRing(RingDuration,RingCapacityBytes);
+            ring=new EncodedSampleRing(RingDuration,HighlightRingSizing.VideoRingBytes(bitrate,RingDuration));
             converter=new GpuFrameConverter(device,context,inputWidth,inputHeight,outputWidth,outputHeight,fps);
             encoder=HardwareH264SinkEncoder.Create(device,ring,outputWidth,outputHeight,fps,bitrate);
 

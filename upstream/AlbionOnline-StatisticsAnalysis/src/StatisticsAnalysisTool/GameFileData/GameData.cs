@@ -249,6 +249,23 @@ public static class GameData
         finally
         {
             extractor?.Dispose();
+            ReleaseStartupMemory();
+        }
+    }
+
+    // Parsing items, mobs, world and localization files leaves large temporary buffers on the
+    // large object heap. One compacting collection right after loading returns that memory to
+    // Windows instead of keeping it in the working set for the whole session.
+    private static void ReleaseStartupMemory()
+    {
+        try
+        {
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "{message}: startup memory release failed", MethodBase.GetCurrentMethod()?.DeclaringType);
         }
     }
 
