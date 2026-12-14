@@ -725,7 +725,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NvAPIWrapper.Net" Version="0.8.1.101" />
-    <PackageReference Include="System.Management" Version="10.0.0" />
     <PackageReference Include="BinaryFormat.EthernetFrame" Version="0.1.5" />
     <PackageReference Include="BinaryFormat.IPv4" Version="0.1.5" />
     <PackageReference Include="BinaryFormat.Udp" Version="0.1.5" />
