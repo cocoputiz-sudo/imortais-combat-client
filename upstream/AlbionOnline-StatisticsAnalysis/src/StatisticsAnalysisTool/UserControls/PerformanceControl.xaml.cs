@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
-using System.Threading.Tasks;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows.Threading;
 using System.Windows;
 using StatisticsAnalysisTool.Imortais.Performance;
 
@@ -10,32 +12,174 @@ namespace StatisticsAnalysisTool.UserControls;
 
 public partial class PerformanceControl
 {
-    private readonly AlbionWindowProfile _profile = new();
+    private sealed record MonitorChoice(string DeviceName, string Label);
+
+    private static readonly TimeSpan TrialDuration = TimeSpan.FromSeconds(15);
+    private readonly NvidiaResolutionTrial _trial = new();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Stopwatch _clock = new();
+    private bool _saved;
     private ApoReport _before;
     private ApoReport _after;
 
-    public PerformanceControl() => InitializeComponent();
-
-    internal void RestoreOnClose() => _profile.RestoreOnClose();
-
-    private async void Apply_Click(object sender, RoutedEventArgs e) =>
-        await RunWindowActionAsync(_profile.ApplyAsync);
-
-    private async void Restore_Click(object sender, RoutedEventArgs e) =>
-        await RunWindowActionAsync(_profile.RestoreAsync);
-
-    private async Task RunWindowActionAsync(Func<Task<string>> action)
+    public PerformanceControl()
     {
-        WindowActions.IsEnabled = false;
-        WindowStatus.Text = "Verificando a janela do Albion…";
+        InitializeComponent();
+        Loaded += (_, _) => RefreshMonitors();
+        _timer.Tick += (_, _) => UpdateCountdown();
+    }
+
+    internal void RestoreOnClose()
+    {
+        _timer.Stop();
         try
         {
-            WindowStatus.Text = await action();
+            _trial.Restore();
         }
-        finally
+        catch (Exception error)
         {
-            WindowActions.IsEnabled = true;
+            Serilog.Log.Warning(error, "NVIDIA display trial cleanup failed");
         }
+        try
+        {
+            _trial.Dispose();
+        }
+        catch (Exception error)
+        {
+            Serilog.Log.Warning(error, "NVAPI could not be unloaded");
+        }
+    }
+
+    private void RefreshMonitors()
+    {
+        if (_trial.IsPending)
+            return;
+
+        var selectedName = (Monitors.SelectedItem as MonitorChoice)?.DeviceName;
+        var available = System.Windows.Forms.Screen.AllScreens
+            .OrderByDescending(screen => screen.Primary)
+            .Select(screen => new MonitorChoice(screen.DeviceName,
+                screen.DeviceName + (screen.Primary ? " (principal)" : string.Empty))).ToArray();
+        Monitors.ItemsSource = available;
+        Monitors.SelectedItem = available.FirstOrDefault(monitor => monitor.DeviceName == selectedName)
+                                ?? available.FirstOrDefault();
+    }
+
+    private void CheckMode_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshMonitors();
+        if (Monitors.SelectedItem is MonitorChoice monitor)
+            ShowAvailability(monitor);
+        else
+            WindowStatus.Text = "Nenhum monitor ativo foi encontrado.";
+    }
+
+    private void TestMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (Monitors.SelectedItem is not MonitorChoice monitor)
+            return;
+        if (WindowsDisplayModes.IsListed(monitor.DeviceName))
+        {
+            ShowAvailability(monitor);
+            return;
+        }
+
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            "O driver NVIDIA vai testar 1920 × 800 nesse monitor. A imagem pode piscar. " +
+            "Se você não salvar em até 15 segundos, o Client pedirá a restauração do modo anterior. Iniciar?",
+            "Testar resolução no monitor", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            _saved = false;
+            _trial.Start(monitor.DeviceName);
+            _clock.Restart();
+            UpdateTrialControls();
+            UpdateCountdown();
+            _timer.Start();
+        }
+        catch (Exception error)
+        {
+            Serilog.Log.Warning(error, "NVIDIA custom display trial could not start");
+            CompleteTrial("O teste falhou. " + error.Message);
+        }
+    }
+
+    private void SaveMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_trial.IsPending || !_clock.IsRunning || _clock.Elapsed >= TrialDuration)
+        {
+            CompleteTrial("O tempo do teste acabou.");
+            return;
+        }
+
+        _timer.Stop();
+        try
+        {
+            _trial.Save();
+            _saved = true;
+            CompleteTrial("Modo salvo no driver NVIDIA.");
+        }
+        catch (Exception error)
+        {
+            Serilog.Log.Warning(error, "NVIDIA custom display could not be saved");
+            CompleteTrial("O driver não confirmou o salvamento. " + error.Message);
+        }
+    }
+
+    private void CancelMode_Click(object sender, RoutedEventArgs e) =>
+        CompleteTrial(_saved ? "Modo salvo no driver NVIDIA." : "Teste cancelado.");
+
+    private void UpdateCountdown()
+    {
+        var seconds = (int)Math.Ceiling((TrialDuration - _clock.Elapsed).TotalSeconds);
+        if (seconds <= 0)
+        {
+            CompleteTrial("O tempo do teste acabou.");
+            return;
+        }
+        SaveMode.IsEnabled = _trial.IsVisible;
+        WindowStatus.Text = SaveMode.IsEnabled
+            ? $"Prévia em andamento. Salve em até {seconds} s ou aguarde a restauração."
+            : $"Aguardando o Windows confirmar a prévia. Restam {seconds} s.";
+    }
+
+    private void CompleteTrial(string message)
+    {
+        _timer.Stop();
+        _clock.Reset();
+        try
+        {
+            if (!_trial.Restore())
+                message += " A restauração ainda não foi confirmada. Clique em Cancelar e restaurar.";
+        }
+        catch (Exception error)
+        {
+            Serilog.Log.Warning(error, "NVIDIA display could not be restored");
+            message += " A restauração falhou. Volte à resolução anterior pelo Windows.";
+        }
+
+        UpdateTrialControls();
+        if (_saved && !_trial.IsPending && Monitors.SelectedItem is MonitorChoice monitor)
+            ShowAvailability(monitor);
+        else
+            WindowStatus.Text = message;
+    }
+
+    private void UpdateTrialControls()
+    {
+        TestMode.IsEnabled = CheckMode.IsEnabled = Monitors.IsEnabled = !_trial.IsPending;
+        TrialActions.Visibility = _trial.IsPending ? Visibility.Visible : Visibility.Collapsed;
+        SaveMode.IsEnabled = false;
+    }
+
+    private void ShowAvailability(MonitorChoice monitor)
+    {
+        WindowStatus.Text = WindowsDisplayModes.IsListed(monitor.DeviceName)
+            ? "O Windows lista 1920 × 800. Reabra o Albion e confira em Configurações → Gráficos → Resolução."
+            : "O Windows ainda não lista 1920 × 800 nesse monitor. Confira a lista no aplicativo NVIDIA.";
     }
 
     private void Before_Click(object sender, RoutedEventArgs e) => Import("antes");

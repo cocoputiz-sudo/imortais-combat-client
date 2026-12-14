@@ -4,12 +4,18 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="20" MaxWidth="840" HorizontalAlignment="Left">
             <TextBlock Text="Desempenho do Albion" FontSize="24" FontWeight="SemiBold"/>
-            <TextBlock Text="Perfil de janela · 1920 × 800" FontSize="16" Margin="0,20,0,4"/>
-            <TextBlock Text="No Albion, selecione modo Janela e deixe o jogo desmaximizado. O perfil ajusta apenas a área útil da janela aberta."
+            <TextBlock Text="Resolução 1920 × 800 no Albion" FontSize="16" Margin="0,20,0,4"/>
+            <TextBlock Text="Cadastre o modo no monitor NVIDIA. O teste muda a tela por até 15 segundos. Após salvar, selecione 1920 × 800 no menu gráfico do Albion."
                        TextWrapping="Wrap"/>
-            <WrapPanel x:Name="WindowActions" Margin="0,10,0,0">
-                <Button Content="Aplicar 1920 × 800" Click="Apply_Click" Padding="12,6" Margin="0,0,8,8"/>
-                <Button Content="Restaurar janela anterior" Click="Restore_Click" Padding="12,6" Margin="0,0,8,8"/>
+            <WrapPanel Margin="0,10,0,0">
+                <ComboBox x:Name="Monitors" MinWidth="170" Margin="0,0,8,8"
+                          DisplayMemberPath="Label" AutomationProperties.Name="Monitor de teste"/>
+                <Button x:Name="TestMode" Content="Testar no driver NVIDIA" Click="TestMode_Click" Padding="12,6" Margin="0,0,8,8"/>
+                <Button x:Name="CheckMode" Content="Verificar no Windows" Click="CheckMode_Click" Padding="12,6" Margin="0,0,8,8"/>
+            </WrapPanel>
+            <WrapPanel x:Name="TrialActions" Visibility="Collapsed">
+                <Button x:Name="SaveMode" Content="Salvar modo e voltar" Click="SaveMode_Click" Padding="12,6" Margin="0,0,8,8"/>
+                <Button Content="Cancelar e restaurar" Click="CancelMode_Click" Padding="12,6" Margin="0,0,8,8"/>
             </WrapPanel>
             <TextBlock x:Name="WindowStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <Separator Margin="0,14,0,12"/>

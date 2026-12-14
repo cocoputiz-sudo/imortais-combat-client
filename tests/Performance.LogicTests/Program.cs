@@ -11,20 +11,10 @@ static void Check(bool passed, string name)
     Console.WriteLine("PASS " + name);
 }
 
-var window = new PixelRect(100, 100, 1140, 870);
-var client = new PixelRect(108, 130, 1132, 862);
-var fullHd = new PixelRect(0, 0, 1920, 1040);
-var profile = AlbionWindowGeometry.CenterProfile(fullHd, window, client);
-Check(Marshal.SizeOf<PixelRect>() == 16, "RECT native layout");
-Check(profile == new PixelRect(-8, 101, 1928, 939), "exact 1920 px client width with window borders");
-Check(AlbionWindowGeometry.CenterProfile(new PixelRect(-2560, 0, 0, 1400), window, client)
-    == new PixelRect(-2248, 281, -312, 1119), "negative secondary monitor coordinates");
-Check(AlbionWindowGeometry.CenterProfile(new PixelRect(0, 0, 1919, 1080), window, client) is null,
-    "monitor narrower than game client");
-Check(AlbionWindowGeometry.CenterProfile(new PixelRect(0, 0, 2560, 820), window, client) is null,
-    "insufficient height including title bar");
-Check(AlbionWindowGeometry.CenterProfile(fullHd, window, new PixelRect(99, 100, 500, 500)) is null,
-    "rejects inconsistent native bounds");
+Check(Marshal.SizeOf<WindowsDisplayModes.DisplayMode>() == 220, "DEVMODEW interop size");
+Check(WindowsDisplayModes.IsProfile(1920, 800), "matches exact advertised mode");
+Check(!WindowsDisplayModes.IsProfile(1920, 1080), "desktop resolution is not the requested mode");
+Check(!WindowsDisplayModes.IsProfile(1919, 800), "approximate modes are rejected");
 
 static ApoReport Load(string phase)
 {

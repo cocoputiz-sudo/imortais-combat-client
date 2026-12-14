@@ -8,7 +8,7 @@ namespace StatisticsAnalysisTool.Common;
 
 public sealed class AlbionGameProcessMonitor : IDisposable
 {
-    internal const string AlbionGameProcessName = "Albion-Online";
+    private const string AlbionGameProcessName = "Albion-Online";
 
     private readonly DispatcherTimer _timer;
     private bool _hasLoggedDetectionFailure;
