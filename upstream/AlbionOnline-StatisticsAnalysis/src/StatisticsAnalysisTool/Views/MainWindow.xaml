@@ -514,7 +514,7 @@
                     </ScrollViewer>
                 </Grid>
             </TabItem>
-            <TabItem Header="DESEMPENHO" Tag="pack://application:,,,/Assets/Navigation/bar-chart-rotated.png">
+            <TabItem Header="DESEMPENHO" Tag="pack://application:,,,/Assets/Navigation/bar-chart.png">
                 <userControls:PerformanceControl x:Name="ImortaisPerformancePanel" />
             </TabItem>
             <TabItem Visibility="{Binding DashboardTabVisibility, Mode=OneWay}" Header="{Binding Translation.Dashboard, FallbackValue=DASHBOARD}" Tag="pack://application:,,,/Assets/Navigation/dashboard.png">

@@ -14,26 +14,31 @@ internal sealed class AlbionWindowProfile
     private Backup _backup;
     private bool _closing;
 
+    private static readonly TimeSpan ConfirmTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ConfirmInterval = TimeSpan.FromMilliseconds(200);
+
     internal async Task<string> ApplyAsync()
     {
-        var result = RequestApply(out var target, out var work, out var rollback);
+        var result = RequestApply(out var target, out var work, out var size, out var rollback);
         if (result is not null)
             return rollback ? await FailedApplyAsync(result) : result;
 
-        // The game processes SetWindowPos asynchronously on its own thread.
-        await Task.Delay(800);
+        // The game processes SetWindowPos asynchronously on its own thread and a
+        // busy client can take longer than a second, so poll before giving up.
+        var confirmed = await WaitUntilAsync(() => VerifyProfile(target, work, size));
         if (_closing)
             return string.Empty;
-        if (VerifyProfile(target, work))
-            return "Janela do Albion confirmada em 1920 × 800. Confira a resolução e o campo de visão no jogo.";
+        if (confirmed)
+            return $"Janela do Albion confirmada em {Label(size)}. Confira o campo de visão no jogo.";
 
-        return await FailedApplyAsync("O Albion não manteve a área útil de 1920 × 800.");
+        return await FailedApplyAsync($"O Albion não manteve a área útil de {Label(size)}.");
     }
 
-    private string RequestApply(out Target target, out PixelRect work, out bool rollback)
+    private string RequestApply(out Target target, out PixelRect work, out PixelSize size, out bool rollback)
     {
         target = null;
         work = default;
+        size = default;
         rollback = false;
         using var dpi = new PhysicalPixels();
         if (!dpi.Active)
@@ -54,11 +59,14 @@ internal sealed class AlbionWindowProfile
             client.Contains(monitor.Screen))
             return "No Albion, selecione modo Janela, desmaximize e tente novamente.";
 
-        var destination = AlbionWindowGeometry.CenterProfile(monitor.Work, bounds, client);
+        var destination = AlbionWindowGeometry.FitProfile(monitor.Work, bounds, client);
         if (destination is null)
-            return "A área útil desse monitor não comporta o perfil 1920 × 800 com a barra da janela.";
-        if (client.Width == AlbionWindowGeometry.Width && client.Height == AlbionWindowGeometry.Height)
-            return "A área útil do Albion já está em 1920 × 800.";
+            return $"A área útil desse monitor não comporta o perfil 2,40:1 com pelo menos {AlbionWindowGeometry.MinimumWidth} pixels de largura.";
+        var clientWidth = destination.Value.Width - (bounds.Width - client.Width);
+        var clientHeight = destination.Value.Height - (bounds.Height - client.Height);
+        size = new PixelSize(clientWidth, clientHeight);
+        if (AlbionWindowGeometry.Matches(client, size))
+            return $"A área útil do Albion já está em {Label(size)}.";
         _backup ??= new Backup(target, bounds);
 
         work = monitor.Work;
@@ -66,13 +74,32 @@ internal sealed class AlbionWindowProfile
         return rollback ? "O Windows recusou o redimensionamento." : null;
     }
 
-    private static bool VerifyProfile(Target target, PixelRect work)
+    private static bool VerifyProfile(Target target, PixelRect work, PixelSize size)
     {
         using var dpi = new PhysicalPixels();
-        return dpi.Active && TryReadWindow(target, out _, out var client) &&
-               client.Width == AlbionWindowGeometry.Width &&
-               client.Height == AlbionWindowGeometry.Height && work.Contains(client);
+        if (!dpi.Active || !TryReadWindow(target, out _, out var client) || !AlbionWindowGeometry.Matches(client, size))
+            return false;
+        // A client as wide as the monitor may sit flush with its edges.
+        return client.Left >= work.Left && client.Right <= work.Right &&
+               client.Top >= work.Top && client.Bottom <= work.Bottom;
     }
+
+    private async Task<bool> WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + ConfirmTimeout;
+        while (true)
+        {
+            await Task.Delay(ConfirmInterval);
+            if (_closing)
+                return false;
+            if (condition())
+                return true;
+            if (DateTime.UtcNow >= deadline)
+                return false;
+        }
+    }
+
+    private static string Label(PixelSize size) => $"{size.Width} × {size.Height} (2,40:1)";
 
     internal async Task<string> RestoreAsync()
     {
@@ -87,15 +114,19 @@ internal sealed class AlbionWindowProfile
         if (!RequestRestore(backup))
             return "Volte ao modo Janela desmaximizado e tente restaurar novamente.";
 
-        await Task.Delay(500);
-        using var dpi = new PhysicalPixels();
-        if (dpi.Active && IsCurrent(backup.Target) &&
-            GetWindowRect(backup.Target.Handle, out var bounds) && bounds == backup.Bounds)
+        if (await WaitUntilAsync(() => IsRestored(backup)))
         {
             _backup = null;
             return "Tamanho e posição anteriores confirmados.";
         }
         return "A restauração ainda não foi confirmada. Volte ao modo Janela e tente novamente.";
+    }
+
+    private static bool IsRestored(Backup backup)
+    {
+        using var dpi = new PhysicalPixels();
+        return dpi.Active && IsCurrent(backup.Target) &&
+               GetWindowRect(backup.Target.Handle, out var bounds) && bounds == backup.Bounds;
     }
 
     internal void RestoreOnClose()

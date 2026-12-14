@@ -13,30 +13,62 @@ internal readonly record struct PixelRect(int Left, int Top, int Right, int Bott
         Left <= other.Left && Top <= other.Top && Right >= other.Right && Bottom >= other.Bottom;
 }
 
+internal readonly record struct PixelSize(int Width, int Height);
+
+// Albion keeps the vertical field of view and widens the horizontal one with the
+// aspect ratio, so a 2.40:1 client area shows more of the battlefield to the sides.
+// The profile keeps 2.40:1 and uses the full monitor width when it fits:
+// 1920 × 800 on Full HD, 2560 × 1066 on QHD, 3840 × 1600 on 4K.
 internal static class AlbionWindowGeometry
 {
-    internal const int Width = 1920;
-    internal const int Height = 800;
+    internal const int AspectWidth = 12;
+    internal const int AspectHeight = 5;
+    internal const int MinimumWidth = 1280;
 
-    internal static PixelRect? CenterProfile(PixelRect work, PixelRect window, PixelRect client)
+    internal static PixelRect? FitProfile(PixelRect work, PixelRect window, PixelRect client)
     {
-        if (!window.Contains(client) || client.Width <= 0 || client.Height <= 0)
+        if (!window.Contains(client) || client.Width <= 0 || client.Height <= 0 ||
+            work.Width <= 0 || work.Height <= 0)
             return null;
 
         var left = client.Left - window.Left;
         var top = client.Top - window.Top;
         var right = window.Right - client.Right;
         var bottom = window.Bottom - client.Bottom;
-        var outerWidth = Width + left + right;
-        var outerHeight = Height + top + bottom;
 
-        // On a 1920-wide monitor the game's client area can fit exactly, even
-        // when the ordinary window's resize borders extend a few pixels past it.
-        if (Width > work.Width || outerHeight > work.Height)
+        var size = TargetSize(work.Width, work.Height - top - bottom);
+        if (size is null)
             return null;
 
-        var x = work.Left + (work.Width - Width) / 2 - left;
+        var (width, height) = size.Value;
+        var outerWidth = width + left + right;
+        var outerHeight = height + top + bottom;
+
+        // When the client spans the whole monitor width the ordinary window's
+        // resize borders may extend a few pixels past it; the client stays inside.
+        var x = work.Left + (work.Width - width) / 2 - left;
         var y = work.Top + (work.Height - outerHeight) / 2;
         return new PixelRect(x, y, x + outerWidth, y + outerHeight);
     }
+
+    internal static PixelSize? TargetSize(int maxWidth, int maxHeight)
+    {
+        if (maxWidth <= 0 || maxHeight <= 0)
+            return null;
+
+        var width = maxWidth;
+        var height = Even(width * AspectHeight / AspectWidth);
+        if (height > maxHeight)
+        {
+            height = maxHeight - maxHeight % 2;
+            width = height * AspectWidth / AspectHeight;
+        }
+
+        return width >= MinimumWidth ? new PixelSize(width, height) : null;
+    }
+
+    internal static bool Matches(PixelRect client, PixelSize target) =>
+        client.Width == target.Width && client.Height == target.Height;
+
+    private static int Even(int value) => value - value % 2;
 }

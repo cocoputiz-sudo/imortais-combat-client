@@ -4,11 +4,11 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="20" MaxWidth="840" HorizontalAlignment="Left">
             <TextBlock Text="Desempenho do Albion" FontSize="24" FontWeight="SemiBold"/>
-            <TextBlock Text="Perfil de janela · 1920 × 800" FontSize="16" Margin="0,20,0,4"/>
-            <TextBlock Text="No Albion, selecione modo Janela e deixe o jogo desmaximizado. O perfil ajusta apenas a área útil da janela aberta."
+            <TextBlock Text="Perfil de janela · 2,40:1 (visão ampliada)" FontSize="16" Margin="0,20,0,4"/>
+            <TextBlock Text="No Albion, selecione modo Janela e deixe o jogo desmaximizado. O perfil deixa a área útil em 2,40:1 com a largura do monitor (1920 × 800 em Full HD, 2560 × 1066 em 1440p), o que amplia a visão para os lados."
                        TextWrapping="Wrap"/>
             <WrapPanel x:Name="WindowActions" Margin="0,10,0,0">
-                <Button Content="Aplicar 1920 × 800" Click="Apply_Click" Padding="12,6" Margin="0,0,8,8"/>
+                <Button Content="Aplicar 2,40:1" Click="Apply_Click" Padding="12,6" Margin="0,0,8,8"/>
                 <Button Content="Restaurar janela anterior" Click="Restore_Click" Padding="12,6" Margin="0,0,8,8"/>
             </WrapPanel>
             <TextBlock x:Name="WindowStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
