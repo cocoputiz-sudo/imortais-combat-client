@@ -107,6 +107,7 @@ public partial class MainWindow
 
     private void MainWindow_OnClosing(object sender, EventArgs eventArgs)
     {
+        ImortaisPerformancePanel.RestoreOnClose();
         var windowStateForPersistence = _systemTrayService.WindowStateForPersistence;
         Loaded -= MainWindow_OnLoaded;
         IsVisibleChanged -= ImortaisPilotWindow_OnIsVisibleChanged;
@@ -994,6 +995,22 @@ public partial class MainWindow
             accepted ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
 
+    private static string DescribeProcessMemory()
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            var gc = GC.GetGCMemoryInfo();
+            const double mib = 1024 * 1024;
+            return $"em uso {process.WorkingSet64 / mib:F0} MiB · privada {process.PrivateMemorySize64 / mib:F0} MiB · " +
+                   $"heap .NET {GC.GetTotalMemory(false) / mib:F0} MiB (comprometido {gc.TotalCommittedBytes / mib:F0} MiB)";
+        }
+        catch (Exception ex)
+        {
+            return "indisponível (" + ex.GetType().Name + ")";
+        }
+    }
+
     private void CopyImortaisDiagnostics_Click(object sender, RoutedEventArgs e)
     {
         var status = ImortaisEventBridge.GetStatus();
@@ -1002,6 +1019,7 @@ public partial class MainWindow
 
         builder.AppendLine("GUILD COMBAT CLIENT - DIAGNÓSTICO");
         builder.AppendLine("Build: " + ImortaisBuildIdentity.Display);
+        builder.AppendLine("Memória: " + DescribeProcessMemory());
         builder.AppendLine("War Room da guilda: " + ImortaisEventBridge.CurrentGuildName + " · " + ImortaisEventBridge.CurrentGuildLink.Text);
         builder.AppendLine("Pareamentos: " + (ImortaisEventBridge.PairedGuildLabels.Count == 0 ? "nenhum" : string.Join(", ", ImortaisEventBridge.PairedGuildLabels)));
         builder.AppendLine($"Guild dumps locais: {(ImortaisEventBridge.IsGuildProbeLocalDiagnosticsEnabled ? "ATIVADOS" : "DESLIGADOS")}");
