@@ -30,6 +30,6 @@ jobs:
         run: dotnet run --project tests/ClientCore.LogicTests/ClientCore.LogicTests.csproj -c Release
       - name: Suítes lógicas portáveis
         run: |
-          for t in AvalonPve CombatTarget GuildIdentity DeathReview Highlights CaptureLinkLayer; do
+          for t in AvalonPve CombatTarget GuildIdentity DeathReview Highlights CaptureLinkLayer LootLogger; do
             dotnet run --project tests/$t.LogicTests/$t.LogicTests.csproj -c Release
           done
