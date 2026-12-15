@@ -5,6 +5,6 @@ namespace StatisticsAnalysisTool.Imortais;
 public static class ImortaisBuildIdentity
 {
     public const string Version = "v0.7.7";
-    public const string Commit = "LOCAL-UNSTAMPED";
+    public const string Commit = "6c57e9db37101bff8e376018299c2d262e67a5f5";
     public static string Display => Version + " · commit " + Commit;
 }
