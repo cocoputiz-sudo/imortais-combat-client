@@ -32,6 +32,7 @@ public class DiedEventHandler(TrackingController trackingController) : EventPack
             var ownDeath=
                 (!string.IsNullOrWhiteSpace(localName)&&string.Equals(value.Died,localName,StringComparison.OrdinalIgnoreCase))
                 || (localObjectId.HasValue&&localObjectId.Value!=0&&value.DiedObjectId==localObjectId.Value);
+            LocalLiveOverlay.Death(localName, ownDeath, personalAbate, value.Died, value.DiedObjectId, value.KillerObjectId);
             ImortaisEventBridge.DiedEventLocalDiagnostic(
                 value.Died,value.DiedPlayerGuild,value.DiedObjectId,
                 value.KilledBy,value.KilledByGuild,value.KillerObjectId,

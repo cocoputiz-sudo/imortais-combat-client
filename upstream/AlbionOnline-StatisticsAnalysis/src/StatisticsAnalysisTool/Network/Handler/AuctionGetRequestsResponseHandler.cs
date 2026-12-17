@@ -15,6 +15,7 @@ public class AuctionGetRequestsResponseHandler : ResponsePacketHandler<AuctionGe
 
     protected override async Task OnActionAsync(AuctionGetRequests value)
     {
+        StatisticsAnalysisTool.Imortais.PrivateMarketCapture.Observe(_trackingController, value.AuctionEntries, "buy");
         _trackingController.MarketController.AddBuyOrders(value.AuctionEntries);
         _trackingController.MarketController.UpdateBuyOrderMarketData(value.AuctionEntries);
         await Task.CompletedTask;

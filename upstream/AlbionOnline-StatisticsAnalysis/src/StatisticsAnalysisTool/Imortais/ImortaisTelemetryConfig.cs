@@ -11,6 +11,7 @@ public sealed class ImortaisTelemetryConfig
     public const long DefaultMaxOutboxBytes = 50L * 1024 * 1024;
 
     public bool Enabled { get; set; } = false;
+    public bool PrivateMarketUploadEnabled { get; set; } = false;
     // DG Avalon PvE pilot is OFF on every existing device and install.
     // Windows are partial evidence only, never fee-waiver authorization.
     public bool DgavaPveOptInEnabled { get; set; } = false;

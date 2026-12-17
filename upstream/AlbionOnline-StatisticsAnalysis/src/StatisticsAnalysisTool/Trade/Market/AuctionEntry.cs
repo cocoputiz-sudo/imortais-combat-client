@@ -7,6 +7,8 @@ namespace StatisticsAnalysisTool.Trade.Market;
 public class AuctionEntry
 {
     public long Id { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public System.Text.Json.JsonElement? LocationId { get; set; }
     public long UnitPriceSilver { get; set; }
     public long TotalDistanceFee { get; set; }
     public long TotalPriceSilver { get; set; }
