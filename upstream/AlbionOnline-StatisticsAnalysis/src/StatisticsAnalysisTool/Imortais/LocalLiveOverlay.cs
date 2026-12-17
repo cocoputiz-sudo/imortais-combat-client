@@ -28,6 +28,7 @@ public static class LocalLiveOverlay
     private static DateTime _started;
     private static long _kills, _deaths, _loot, _profit;
     private static bool _lootUnknown, _hasProfit, _showProfit;
+    private static ImortaisLootRules.LootKey? _lastPickup;
     private static readonly Dictionary<string, DateTime> Recent = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TradeAnalyticsValueService TradeValues = new();
     public static bool Running { get { lock (Gate) return _listener != null; } }
@@ -85,6 +86,7 @@ public static class LocalLiveOverlay
         _kills = _deaths = _loot = _profit = 0;
         _lootUnknown = _hasProfit = false;
         Recent.Clear();
+        _lastPickup = null;
     }
 
     // Region and player are read from the existing tracker, never from a pairing token.
@@ -123,6 +125,9 @@ public static class LocalLiveOverlay
         try { lock (Gate)
         {
             if (!IdentifyLocked() || !string.Equals(player, _character, StringComparison.OrdinalIgnoreCase) || quantity <= 0) return;
+            var pickup = new ImortaisLootRules.LootKey(player, from, itemIndex, quantity, pickupTime);
+            if (ImortaisLootRules.IsSamePickup(_lastPickup, pickup)) return;
+            _lastPickup = pickup;
             if (!FirstLocked($"loot:{player}:{from}:{itemIndex}:{quantity}:{pickupTime.Ticks}", TimeSpan.FromMinutes(1))) return;
             if (!double.IsFinite(unitValue) || unitValue <= 0 || unitValue * quantity > 9007199254740991d) { _lootUnknown = true; return; }
             _loot = checked(_loot + (long)Math.Round(unitValue * quantity));
@@ -137,7 +142,7 @@ public static class LocalLiveOverlay
         {
             if (!IdentifyLocked() || !_showProfit || !string.Equals(localPlayer, _character, StringComparison.OrdinalIgnoreCase)
                 || trade.Type != TradeType.Mail || trade.MailType is not (MailType.MarketplaceBuyOrderFinished or MailType.MarketplaceSellOrderFinished)
-                || trade.MailContent == null || trade.MailContent.UsedQuantity <= 0 || trade.Id <= 0
+                || trade.MailContent == null || trade.MailContent.UsedQuantity <= 0 || trade.MailContent.InternalTotalPriceWithoutTax <= 0 || trade.Id <= 0
                 || trade.Ticks < _started.Ticks || trade.Ticks > DateTime.UtcNow.AddMinutes(1).Ticks) return;
             if (!FirstLocked($"mail:{trade.Id}", TimeSpan.FromDays(1))) return;
             var net = TradeValues.GetBreakdown(trade).NetProfit - trade.MailContent.TotalDistanceFee.IntegerValue;
