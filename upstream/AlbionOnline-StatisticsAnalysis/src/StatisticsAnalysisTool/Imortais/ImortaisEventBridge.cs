@@ -177,7 +177,9 @@ public static class ImortaisEventBridge
         try { ImortaisTelemetryConfig.Save(_config); } catch { /* session only */ }
     }
 
-    internal static PrivateMarketCapture.Route? GetPrivateMarketRoute(string? localPlayer)
+    internal sealed record PrivateMarketRoute(string Url, string Key, string Device, string Player);
+
+    internal static PrivateMarketRoute? GetPrivateMarketRoute(string? localPlayer)
     {
         var config = _config;
         var game = Volatile.Read(ref _gameGuild);
@@ -189,7 +191,7 @@ public static class ImortaisEventBridge
             || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0
             || !(uri.Host.Equals("imortais.macknacloud.com.br", StringComparison.OrdinalIgnoreCase)
                  || uri.Host.Equals("cavaleiros.macknacloud.com.br", StringComparison.OrdinalIgnoreCase))) return null;
-        return new PrivateMarketCapture.Route(uri.GetLeftPart(UriPartial.Authority), config.AgentKey, config.DeviceId, config.PlayerName);
+        return new PrivateMarketRoute(uri.GetLeftPart(UriPartial.Authority), config.AgentKey, config.DeviceId, config.PlayerName);
     }
 
     public static bool IsPaired => _config.Enabled && !string.IsNullOrWhiteSpace(_config.AgentKey);

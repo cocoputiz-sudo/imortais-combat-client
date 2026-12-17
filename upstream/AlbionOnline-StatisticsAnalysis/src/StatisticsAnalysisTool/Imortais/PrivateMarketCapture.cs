@@ -20,10 +20,9 @@ namespace StatisticsAnalysisTool.Imortais;
 // A bounded, live-only queue; never includes a personal transaction, seller or buyer.
 public static class PrivateMarketCapture
 {
-    internal sealed record Route(string Url, string Key, string Device, string Player);
     private sealed record Order(string orderId, string itemId, string city, int quality, string side, long unitPrice, int quantity, long expiresAt);
     private sealed record Batch(string server, long observedAt, Order[] orders);
-    private sealed record Pending(Route Route, Batch Batch);
+    private sealed record Pending(ImortaisEventBridge.PrivateMarketRoute Route, Batch Batch);
     private static readonly Channel<Pending> Queue = Channel.CreateBounded<Pending>(new BoundedChannelOptions(16)
     { SingleReader = true, FullMode = BoundedChannelFullMode.DropOldest, AllowSynchronousContinuations = false });
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(6) };
