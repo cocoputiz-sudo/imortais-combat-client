@@ -8,6 +8,7 @@ public class AuctionGetOffersResponseHandler(TrackingController trackingControll
 {
     protected override async Task OnActionAsync(AuctionGetOffersResponse value)
     {
+        StatisticsAnalysisTool.Imortais.PrivateMarketCapture.Observe(trackingController, value.AuctionEntries, "sell");
         trackingController.MarketController.AddOffers(value.AuctionEntries);
         trackingController.MarketController.UpdateSellOrderMarketData(value.AuctionEntries);
         await Task.CompletedTask;

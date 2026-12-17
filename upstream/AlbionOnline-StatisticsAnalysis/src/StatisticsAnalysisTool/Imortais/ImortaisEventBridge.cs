@@ -170,6 +170,30 @@ public static class ImortaisEventBridge
     public static bool IsDgavaPveOptInEnabled => _config.DgavaPveOptInEnabled;
     // Top DPS (DG Avaloniana): one user consent turns on BOTH local capture and upload.
     public static bool IsTopDpsParticipationEnabled => _config.DgavaPveOptInEnabled && _config.DgavaPveUploadEnabled;
+    public static bool IsPrivateMarketUploadEnabled => _config.PrivateMarketUploadEnabled;
+    public static void SetPrivateMarketUpload(bool enabled)
+    {
+        _config.PrivateMarketUploadEnabled = enabled;
+        try { ImortaisTelemetryConfig.Save(_config); } catch { /* session only */ }
+    }
+
+    internal sealed record PrivateMarketRoute(string Url, string Key, string Device, string Player);
+
+    internal static PrivateMarketRoute? GetPrivateMarketRoute(string? localPlayer)
+    {
+        var config = _config;
+        var game = Volatile.Read(ref _gameGuild);
+        if (!config.PrivateMarketUploadEnabled || !config.Enabled || _routingPaused || Volatile.Read(ref _routingDirty) != 0
+            || string.IsNullOrWhiteSpace(game) || !GuildIdentity.IsOwnGuild(game, config.OwnGuildNames)
+            || string.IsNullOrWhiteSpace(localPlayer) || !string.Equals(localPlayer, config.PlayerName, StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(config.DeviceId) || !config.AgentKey.StartsWith("imt_", StringComparison.Ordinal)
+            || !Uri.TryCreate(config.ServerUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
+            || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0
+            || !(uri.Host.Equals("imortais.macknacloud.com.br", StringComparison.OrdinalIgnoreCase)
+                 || uri.Host.Equals("cavaleiros.macknacloud.com.br", StringComparison.OrdinalIgnoreCase))) return null;
+        return new PrivateMarketRoute(uri.GetLeftPart(UriPartial.Authority), config.AgentKey, config.DeviceId, config.PlayerName);
+    }
+
     public static bool IsPaired => _config.Enabled && !string.IsNullOrWhiteSpace(_config.AgentKey);
     public static void SetTopDpsParticipation(bool enabled)
     {

@@ -1086,5 +1086,9 @@
   <ItemGroup>
     <None Update="NvAPIWrapper.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\..\tools\war-room-live-overlay\overlay.html" LogicalName="WarRoomLive.overlay.html" />
+    <EmbeddedResource Include="..\..\..\..\tools\war-room-live-overlay\overlay.js" LogicalName="WarRoomLive.overlay.js" />
+  </ItemGroup>
 </Project>
 

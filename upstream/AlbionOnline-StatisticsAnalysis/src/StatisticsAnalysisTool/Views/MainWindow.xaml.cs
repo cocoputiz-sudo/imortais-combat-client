@@ -69,6 +69,7 @@ public partial class MainWindow
         UpdateApplicationUptime();
         ImortaisEventBridge.Start();
         UpdateImortaisStatus();
+        UpdateEconomyPilotUi();
         UpdateImortaisBackgroundRecordingUi();
         UpdateImortaisGuildDumpUi();
         UpdateImortaisDeathReviewUi();
@@ -229,6 +230,7 @@ public partial class MainWindow
             _highlightRecorder.Tick(NormalizeHighlightFps(settings.ImortaisHighlightFps));
         }
         UpdateImortaisStatus();
+        UpdateEconomyPilotUi();
         UpdateImortaisBackgroundRecordingUi();
         UpdateImortaisVpnUi();
     }
@@ -551,6 +553,52 @@ public partial class MainWindow
             UpdateImortaisBackgroundRecordingUi();
             ImortaisBackgroundRecordingButton.IsEnabled = true;
         }
+    }
+
+    private void UpdateEconomyPilotUi()
+    {
+        if (PrivateMarketCheckBox != null) PrivateMarketCheckBox.IsChecked = ImortaisEventBridge.IsPrivateMarketUploadEnabled;
+        if (PrivateMarketStatusText != null)
+            PrivateMarketStatusText.Text = ImortaisEventBridge.IsPrivateMarketUploadEnabled
+                ? PrivateMarketCapture.Status : "Desligado · nenhuma cotação enviada.";
+    }
+
+    private void PrivateMarket_Click(object sender, RoutedEventArgs e)
+    {
+        ImortaisEventBridge.SetPrivateMarketUpload(PrivateMarketCheckBox.IsChecked == true);
+        UpdateEconomyPilotUi();
+    }
+
+    private void LocalOverlayToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (LocalLiveOverlay.Running)
+        {
+            LocalLiveOverlay.Stop();
+            LocalOverlayToggle.Content = "INICIAR PLACAR OBS";
+            OverlayProfitCheckBox.IsEnabled = true;
+            LocalOverlayStatusText.Text = "Desligado · dados locais";
+            return;
+        }
+        if (!LocalLiveOverlay.Start(OverlayProfitCheckBox.IsChecked == true))
+        {
+            LocalOverlayStatusText.Text = "Não foi possível abrir a porta local 17843.";
+            return;
+        }
+        OverlayProfitCheckBox.IsEnabled = false;
+        LocalOverlayToggle.Content = "PARAR PLACAR OBS";
+        LocalOverlayStatusText.Text = "Ativo somente neste PC. Copie a URL para uma fonte Navegador no OBS.";
+    }
+
+    private void LocalOverlayCopy_Click(object sender, RoutedEventArgs e)
+    {
+        if (!LocalLiveOverlay.Running) { LocalOverlayStatusText.Text = "Inicie o placar primeiro."; return; }
+        try { System.Windows.Clipboard.SetText(LocalLiveOverlay.Url); LocalOverlayStatusText.Text = "URL copiada · use uma fonte Navegador 1920 × 110."; }
+        catch { LocalOverlayStatusText.Text = "Não foi possível copiar a URL."; }
+    }
+
+    private void LocalOverlayReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (LocalLiveOverlay.Running) { LocalLiveOverlay.Reset(); LocalOverlayStatusText.Text = "Sessão zerada."; }
     }
 
     private void ImortaisTopDps_Click(object sender, RoutedEventArgs e)

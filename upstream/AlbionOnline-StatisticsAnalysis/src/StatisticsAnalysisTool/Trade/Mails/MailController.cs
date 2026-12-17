@@ -99,6 +99,7 @@ public class MailController
 
             if (await _trackingController.TradeController.AddTradeToBindingCollectionAsync(trade))
             {
+                StatisticsAnalysisTool.Imortais.LocalLiveOverlay.CompletedMarketMail(trade, _trackingController.EntityController.LocalUserData?.Username);
                 await _trackingController.TradeController.SaveInFileAfterExceedingLimit(10);
             }
         }
