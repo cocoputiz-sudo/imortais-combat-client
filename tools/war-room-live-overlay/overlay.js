@@ -24,14 +24,10 @@ function startOverlay() {
       element.textContent = label(k, n);
       if (k === "profit" || k === "result") { element.classList.toggle("positive", n !== null && n > 0); element.classList.toggle("negative", n !== null && n < 0); }
     }
-    // Empty groups must never reserve space for disabled/private metrics.
-    for (const row of document.querySelectorAll(".metric-row")) {
-      row.hidden = !row.querySelector(".metric:not([hidden])");
-    }
     const kills = state?.values.kills, deaths = state?.values.deaths;
     document.getElementById("kd").textContent = "K/D: " + (kills == null || deaths == null || deaths === 0 ? "—" :
       new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(kills / deaths));
-    status.textContent = demo ? "DEMONSTRAÇÃO · DADOS FICTÍCIOS" : !state ? "AGUARDANDO CLIENT" : kills == null && deaths == null ? "AGUARDANDO DADOS" : "";
+    status.textContent = demo ? "DEMONSTRAÇÃO · DADOS FICTÍCIOS" : state ? "" : "AGUARDANDO CLIENT";
     status.classList.toggle("demo", demo);
   }
   if (demo) { render(decodeState({ version: 1, updatedAt: Date.now(), show: { kills: true, deaths: true, loot: true, profit: true, gear: true, gearLoss: true, consumables: true, result: true }, metrics: { kills: 24, deaths: 3, loot: 8600000, profit: 4250000, gear: 2100000, gearLoss: 3200000, consumables: 900000, result: 4500000 } })); return; }
@@ -48,4 +44,3 @@ function startOverlay() {
 }
 if (typeof module !== "undefined" && module.exports) module.exports = { decodeState, label };
 if (typeof window !== "undefined") window.addEventListener("DOMContentLoaded", startOverlay);
-

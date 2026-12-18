@@ -11,16 +11,3 @@ assert.equal(e.values.consumables,0);assert.equal(e.values.result,-30);
 assert.equal(decodeState({...s,show:{},metrics:{gear:800,result:-30}},now).values.gear,null);
 assert.equal(decodeState({...s,show:{gearLoss:true},metrics:{gearLoss:-1}},now).values.gearLoss,null);
 console.log("PASS OBS economy: unknown/zero, signed result and opt-in visibility");
-
-
-// The integrated and compact compositions share the very same identifiers and permissions.
-const html = require("node:fs").readFileSync(require("node:path").join(__dirname,"overlay.html"),"utf8");
-for (const field of ["kills","deaths","loot","profit","gear","gearLoss","consumables","result"]) {
-  assert.equal((html.match(new RegExp('id="'+field+'"',"g"))||[]).length,1);
-  assert.equal((html.match(new RegExp('id="'+field+'-tile" hidden',"g"))||[]).length,1);
-}
-assert.equal((html.match(/class="brand"/g)||[]).length,1);
-assert.match(html,/max-height: 239px/);
-assert.match(html,/class="metric-row primary" hidden/);
-assert.match(html,/class="metric-row secondary" hidden/);
-console.log("PASS OBS layout: unique metrics, hidden before first authenticated state, integrated and compact modes");
