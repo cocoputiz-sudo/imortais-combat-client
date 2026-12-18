@@ -203,6 +203,14 @@ jobs:
           dotnet run --project tests/Performance.LogicTests/Performance.LogicTests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw "Performance logic tests failed" }
 
+      - name: Testar histórico pessoal e cálculo do placar
+        shell: pwsh
+        run: |
+          dotnet run --project tests/PersonalActivity.LogicTests/PersonalActivity.LogicTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "Personal history logic tests failed" }
+          node tools/war-room-live-overlay/overlay.test.js
+          if ($LASTEXITCODE -ne 0) { throw "OBS overlay tests failed" }
+
       - name: Compilar Combat Client Windows
         shell: pwsh
         run: |

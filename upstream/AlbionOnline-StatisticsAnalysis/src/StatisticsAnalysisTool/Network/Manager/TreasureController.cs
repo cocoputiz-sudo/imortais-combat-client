@@ -1,4 +1,6 @@
 using StatisticsAnalysisTool.Common;
+using StatisticsAnalysisTool.Imortais;
+using System.Threading;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Models;
 using StatisticsAnalysisTool.Properties;
@@ -22,6 +24,9 @@ public class TreasureController
     private readonly MainWindowViewModel _mainWindowViewModel;
     private readonly ObservableCollection<TemporaryTreasure> _temporaryTreasures = new();
     private ObservableCollection<Treasure> _treasures = new ();
+    private readonly object _treasureGate = new();
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private bool _eventsRegistered;
 
     public TreasureController(TrackingController trackingController, MainWindowViewModel mainWindowViewModel)
     {
@@ -31,12 +36,21 @@ public class TreasureController
 
     public void RegisterEvents()
     {
-        _treasures.CollectionChanged += UpdateLootedChestsDashboardUi;
+        lock (_treasureGate)
+        {
+            if (_eventsRegistered) return;
+            _eventsRegistered = true;
+            _treasures.CollectionChanged += UpdateLootedChestsDashboardUi;
+        }
     }
 
     public void UnregisterEvents()
     {
-        _treasures.CollectionChanged -= UpdateLootedChestsDashboardUi;
+        lock (_treasureGate)
+        {
+            _eventsRegistered = false;
+            _treasures.CollectionChanged -= UpdateLootedChestsDashboardUi;
+        }
     }
 
     public void AddTreasure(int objectId, string uniqueName, string uniqueNameWithLocation, TreasureRarity rarity)
@@ -73,14 +87,22 @@ public class TreasureController
             TreasureType = GetTreasureType(temporaryTreasure.UniqueName)
         };
 
-        _treasures.Add(treasure);
-        if (_trackingController.EntityController.LocalUserData.Guid is { } localPlayerGuid
+        lock (_treasureGate)
+        {
+            if (temporaryTreasure.AlreadyScanned) return;
+            temporaryTreasure.AlreadyScanned = true;
+            _treasures.Add(treasure);
+        }
+        if (_trackingController.EntityController.LocalUserData?.Guid is { } localPlayerGuid
             && openedBy.Contains(localPlayerGuid))
         {
+            PersonalActivityHistory.Chest(_trackingController.EntityController.LocalUserData?.Username,
+                treasure.TreasureRarity.ToString(), treasure.TreasureType.ToString());
             _trackingController.StatisticController.AddLootedChest(treasure.TreasureRarity);
         }
 
-        temporaryTreasure.AlreadyScanned = true;
+        // Persist immediately, not only at the next map change or shutdown.
+        _ = SaveInFileAsync();
     }
 
     public void RemoveTemporaryTreasures()
@@ -219,13 +241,14 @@ public class TreasureController
 
     private int GetStats(TreasureRarity treasureRarity, TreasureType treasureType, int lastDays = -90)
     {
-        if (_trackingController.EntityController.LocalUserData.Guid is not { } localPlayerGuid)
+        if (_trackingController.EntityController.LocalUserData?.Guid is not { } localPlayerGuid)
         {
             return 0;
         }
 
-        return _treasures?.Count(x => x != null
-                                           && x.OpenedBy.Contains(localPlayerGuid)
+        lock (_treasureGate)
+            return _treasures?.Count(x => x != null
+                                           && x.OpenedBy != null && x.OpenedBy.Contains(localPlayerGuid)
                                            && x.TreasureRarity == treasureRarity
                                            && x.TreasureType == treasureType
                                            && x.OpenedAt.Date > DateTime.UtcNow.Date.AddDays(lastDays)) ?? 0;
@@ -330,8 +353,20 @@ public class TreasureController
 
     public async Task LoadFromFileAsync()
     {
-        _treasures = await FileController.LoadAsync<ObservableRangeCollection<Treasure>>(
-            AppDataPaths.UserDataFile(Settings.Default.TreasureStatsFileName));
+        await _saveGate.WaitAsync();
+        try
+        {
+            var loaded = await FileController.LoadAsync<ObservableRangeCollection<Treasure>>(
+                AppDataPaths.UserDataFile(Settings.Default.TreasureStatsFileName));
+            lock (_treasureGate)
+            {
+                _treasures.CollectionChanged -= UpdateLootedChestsDashboardUi;
+                _treasures = loaded ?? new ObservableRangeCollection<Treasure>();
+                if (_eventsRegistered) _treasures.CollectionChanged += UpdateLootedChestsDashboardUi;
+            }
+            UpdateLootedChestsDashboardUi();
+        }
+        finally { _saveGate.Release(); }
     }
 
     public async Task SaveInFileAsync()
@@ -341,8 +376,17 @@ public class TreasureController
             return;
         }
 
-        await FileController.SaveAsync(_treasures, AppDataPaths.UserDataFile(Settings.Default.TreasureStatsFileName));
-        Log.Information("Treasure saved");
+        var path = AppDataPaths.UserDataFile(Settings.Default.TreasureStatsFileName);
+        await _saveGate.WaitAsync();
+        try
+        {
+            // Do not save the next region's collection under an earlier region's filename.
+            if (path != AppDataPaths.UserDataFile(Settings.Default.TreasureStatsFileName)) return;
+            List<Treasure> snapshot;
+            lock (_treasureGate) snapshot = _treasures.ToList();
+            if (await FileController.SaveAsync(snapshot, path)) Log.Information("Treasure saved");
+        }
+        finally { _saveGate.Release(); }
     }
 
     #endregion

@@ -575,15 +575,17 @@ public partial class MainWindow
             LocalLiveOverlay.Stop();
             LocalOverlayToggle.Content = "INICIAR PLACAR OBS";
             OverlayProfitCheckBox.IsEnabled = true;
+            OverlayEconomyCheckBox.IsEnabled = true;
             LocalOverlayStatusText.Text = "Desligado · dados locais";
             return;
         }
-        if (!LocalLiveOverlay.Start(OverlayProfitCheckBox.IsChecked == true))
+        if (!LocalLiveOverlay.Start(OverlayProfitCheckBox.IsChecked == true, OverlayEconomyCheckBox.IsChecked == true))
         {
             LocalOverlayStatusText.Text = "Não foi possível abrir a porta local 17843.";
             return;
         }
         OverlayProfitCheckBox.IsEnabled = false;
+        OverlayEconomyCheckBox.IsEnabled = false;
         LocalOverlayToggle.Content = "PARAR PLACAR OBS";
         LocalOverlayStatusText.Text = "Ativo somente neste PC. Copie a URL para uma fonte Navegador no OBS.";
     }
@@ -597,7 +599,102 @@ public partial class MainWindow
 
     private void LocalOverlayReset_Click(object sender, RoutedEventArgs e)
     {
-        if (LocalLiveOverlay.Running) { LocalLiveOverlay.Reset(); LocalOverlayStatusText.Text = "Sessão zerada."; }
+        if (LocalLiveOverlay.Running)
+        {
+            LocalLiveOverlay.Reset();
+            LocalOverlayStatusText.Text = "Placar zerado. Histórico preservado.";
+            if (HistoryStatus != null) HistoryStatus.Text = "Placar da live zerado. Histórico preservado. Atualize para consultar os totais.";
+        }
+        else if (HistoryStatus != null) HistoryStatus.Text = "Placar OBS desligado. Histórico preservado.";
+    }
+
+    private void LocalOverlayCost_Click(object sender, RoutedEventArgs e)
+    {
+        if (!long.TryParse(OverlayConsumablesInput.Text.Trim(), out var silver) || silver < 0)
+        { LocalOverlayStatusText.Text = "Informe um número inteiro de prata, inclusive 0."; return; }
+        if (!LocalLiveOverlay.AddConsumableCost(silver))
+        { LocalOverlayStatusText.Text = "Inicie o placar com os custos habilitados e entre no Albion para lançar o valor."; return; }
+        OverlayConsumablesInput.Clear();
+        LocalOverlayStatusText.Text = "Custo manual adicionado: " + silver.ToString("N0") + " prata.";
+    }
+
+    private async void PersonalHistory_Loaded(object sender, RoutedEventArgs e)
+    {
+        await RefreshPersonalHistoryAsync();
+    }
+
+    private async void PersonalHistoryRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshPersonalHistoryAsync();
+    }
+
+    private async System.Threading.Tasks.Task RefreshPersonalHistoryAsync()
+    {
+        if (HistoryRefresh == null || !HistoryRefresh.IsEnabled) return;
+        HistoryRefresh.IsEnabled = false;
+        try
+        {
+            var selected = HistoryProfile.SelectedItem as ActivityProfile;
+            var current = PersonalActivityHistory.CurrentProfile();
+            var ledger = PersonalActivityHistory.Ledger;
+            await ledger.FlushAsync();
+            var profiles = (await System.Threading.Tasks.Task.Run(() => ledger.Profiles())).ToList();
+            if (current != null && !profiles.Contains(current)) profiles.Add(current);
+            HistoryProfile.ItemsSource = profiles;
+            selected = selected != null && profiles.Contains(selected) ? selected
+                : current ?? profiles.FirstOrDefault();
+            HistoryProfile.SelectedItem = selected;
+            if (selected == null)
+            {
+                HistoryRows.ItemsSource = null;
+                HistoryStatus.Text = "Nenhum evento registrado. Entre no Albion e jogue normalmente.";
+                return;
+            }
+            var since = HistoryPeriod.SelectedIndex switch
+            {
+                0 => DateTimeOffset.UtcNow.AddDays(-7),
+                1 => DateTimeOffset.UtcNow.AddDays(-30),
+                _ => DateTimeOffset.MinValue
+            };
+            var result = await System.Threading.Tasks.Task.Run(() =>
+            {
+                var latest = new System.Collections.Generic.Queue<PersonalActivityEntry>();
+                long loot = 0, chests = 0, kills = 0, deaths = 0, unknownLoot = 0;
+                decimal knownValue = 0;
+                foreach (var row in ledger.Read(selected, since))
+                {
+                    switch (row.Kind)
+                    {
+                        case "Saque":
+                            loot++;
+                            if (row.EstimatedSilver is { } value) knownValue += value;
+                            else unknownLoot++;
+                            break;
+                        case "Baú": chests++; break;
+                        case "Abate": kills++; break;
+                        case "Morte": deaths++; break;
+                    }
+                    latest.Enqueue(row);
+                    if (latest.Count > 500) latest.Dequeue();
+                }
+                return (Rows: latest.OrderByDescending(r => r.AtUtc).ToArray(), loot, chests, kills, deaths, unknownLoot, knownValue);
+            });
+            HistoryRows.ItemsSource = result.Rows;
+            HistoryStatus.Text = $"Saques: {result.loot:N0} · Baús: {result.chests:N0} · Abates: {result.kills:N0} · Mortes: {result.deaths:N0} · Saque com preço: {result.knownValue:N0} prata · Sem preço: {result.unknownLoot:N0}. Até 500 eventos recentes na tabela."
+                + (ledger.Errors > 0 ? $" Atenção: {ledger.Errors:N0} falhas de gravação nesta execução." : "");
+        }
+        catch { HistoryStatus.Text = "Não foi possível ler o histórico local. Os arquivos não foram apagados."; }
+        finally { HistoryRefresh.IsEnabled = true; }
+    }
+
+    private void PersonalHistoryFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(PersonalActivityHistory.DirectoryPath);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PersonalActivityHistory.DirectoryPath) { UseShellExecute = true });
+        }
+        catch { HistoryStatus.Text = "Não foi possível abrir a pasta do histórico."; }
     }
 
     private void ImortaisTopDps_Click(object sender, RoutedEventArgs e)

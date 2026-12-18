@@ -352,12 +352,19 @@
                                 <StackPanel>
                                     <TextBlock Text="WAR ROOM LIVE · Placar local" Style="{StaticResource Dashboard.SectionTitle}" />
                                     <TextBlock Text="Histórico de compras e vendas permanece neste PC. Ative o monitoramento na aba de Comércio." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" />
+                                    <CheckBox x:Name="OverlayEconomyCheckBox" Margin="0,8,0,0" Content="Mostrar gear, perdas estimadas e custos na live" />
                                     <CheckBox x:Name="OverlayProfitCheckBox" Margin="0,8,0,0" Content="Mostrar também o saldo comercial estimado na live" />
                                     <WrapPanel Margin="0,8,0,0">
                                         <Button x:Name="LocalOverlayToggle" Content="INICIAR PLACAR OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayToggle_Click" />
                                         <Button Content="COPIAR URL OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayCopy_Click" />
-                                        <Button Content="ZERAR SESSÃO" Height="34" Click="LocalOverlayReset_Click" />
+                                        <Button Content="ZERAR PLACAR DA LIVE" Height="34" Click="LocalOverlayReset_Click" />
                                     </WrapPanel>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <TextBlock VerticalAlignment="Center" Text="Consumíveis usados (prata):" Margin="0,0,8,0"/>
+                                        <TextBox x:Name="OverlayConsumablesInput" Width="120" Height="30" Margin="0,0,8,0" ToolTip="Informe o custo adicional ou 0 se ainda não gastou." />
+                                        <Button Content="LANÇAR CUSTO" Height="30" Click="LocalOverlayCost_Click" />
+                                    </WrapPanel>
+                                    <TextBlock Text="Gear e perda: estimativas da última build observada; consumíveis: informe os custos incrementalmente. O resultado só aparece quando os valores são conhecidos. Zerar não apaga o histórico." TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}"/>
                                     <TextBlock x:Name="LocalOverlayStatusText" Text="Desligado · dados locais" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}" />
                                 </StackPanel>
                             </Border>
@@ -526,6 +533,43 @@
                                        Text="Party, loot, dano, cura e mortes são observados passivamente. Nenhum CTA precisa estar aberto para usar o cliente; quando não houver CTA ativo, os eventos ficam sem vínculo de CTA." />
                         </StackPanel>
                     </ScrollViewer>
+                </Grid>
+            </TabItem>
+            <TabItem Header="HISTÓRICO" Tag="pack://application:,,,/Assets/Navigation/log.png">
+                <Grid Style="{StaticResource TabItemGridStyle}" Margin="14" Loaded="PersonalHistory_Loaded">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Histórico pessoal" Style="{StaticResource Dashboard.SectionTitle}"/>
+                        <TextBlock Text="Saques de itens, baús abertos, abates e mortes observados neste PC. Os valores são estimativas no momento do evento. Não são enviados ao War Room por este histórico." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}"/>
+                    </StackPanel>
+                    <WrapPanel Grid.Row="1" Margin="0,10,0,8">
+                        <ComboBox x:Name="HistoryProfile" Width="210" Height="32" Margin="0,0,8,0" ToolTip="Personagem e servidor"/>
+                        <ComboBox x:Name="HistoryPeriod" Width="125" Height="32" Margin="0,0,8,0" SelectedIndex="1">
+                            <ComboBoxItem Content="7 dias"/>
+                            <ComboBoxItem Content="30 dias"/>
+                            <ComboBoxItem Content="Todo o período"/>
+                        </ComboBox>
+                        <Button x:Name="HistoryRefresh" Content="ATUALIZAR" Height="32" Margin="0,0,8,0" Click="PersonalHistoryRefresh_Click"/>
+                        <Button Content="ABRIR PASTA" Height="32" Margin="0,0,8,0" Click="PersonalHistoryFolder_Click"/>
+                        <Button Content="ZERAR PLACAR DA LIVE" Height="32" Click="LocalOverlayReset_Click"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="HistoryStatus" Grid.Row="2" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}"/>
+                    <DataGrid x:Name="HistoryRows" Grid.Row="3" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Data / hora" Binding="{Binding When}" Width="145"/>
+                            <DataGridTextColumn Header="Evento" Binding="{Binding Kind}" Width="85"/>
+                            <DataGridTextColumn Header="Item / raridade / jogador" Binding="{Binding Detail}" Width="*"/>
+                            <DataGridTextColumn Header="Origem / mapa" Binding="{Binding Source}" Width="*"/>
+                            <DataGridTextColumn Header="Qtd." Binding="{Binding Quantity}" Width="55"/>
+                            <DataGridTextColumn Header="Prata est." Binding="{Binding ValueText}" Width="110"/>
+                            <DataGridTextColumn Header="Gear na morte est." Binding="{Binding GearText}" Width="135"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
                 </Grid>
             </TabItem>
             <TabItem Header="DESEMPENHO" Tag="pack://application:,,,/Assets/Navigation/bar-chart-rotated.png">

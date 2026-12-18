@@ -27,18 +27,19 @@ public static class LocalLiveOverlay
     private static string? _character, _region;
     private static DateTime _started;
     private static long _kills, _deaths, _loot, _profit;
-    private static bool _lootUnknown, _hasProfit, _showProfit;
+    private static bool _lootUnknown, _hasProfit, _showProfit, _showEconomy, _lossUnknown, _consumablesReported;
+    private static long _gearLoss, _consumables;
     private static ImortaisLootRules.LootKey? _lastPickup;
     private static readonly Dictionary<string, DateTime> Recent = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TradeAnalyticsValueService TradeValues = new();
     public static bool Running { get { lock (Gate) return _listener != null; } }
     public static string Url { get { lock (Gate) return _listener == null ? "" : $"http://127.0.0.1:{Port}/{_key}/overlay.html"; } }
 
-    public static bool Start(bool showProfit)
+    public static bool Start(bool showProfit, bool showEconomy = false)
     {
         lock (Gate)
         {
-            if (_listener != null) { _showProfit = showProfit; return true; }
+            if (_listener != null) { _showProfit = showProfit; _showEconomy = showEconomy; return true; }
             TcpListener? listener = null;
             try
             {
@@ -56,6 +57,7 @@ public static class LocalLiveOverlay
                 _listener = listener;
                 _stop = new CancellationTokenSource();
                 _showProfit = showProfit;
+                _showEconomy = showEconomy;
                 ResetLocked(null, null);
                 var cancellation = _stop.Token;
                 _ = Task.Run(() => ServeAsync(listener, cancellation));
@@ -78,13 +80,35 @@ public static class LocalLiveOverlay
         }
     }
 
-    public static void Reset() { lock (Gate) ResetLocked(null, null); }
+    public static void Reset()
+    {
+        lock (Gate)
+        {
+            IdentifyLocked();
+            // Keep duplicate suppression across a reset, so late copies cannot be counted again.
+            _started = DateTime.UtcNow;
+            _kills = _deaths = _loot = _profit = _gearLoss = _consumables = 0;
+            _lootUnknown = _hasProfit = _lossUnknown = _consumablesReported = false;
+        }
+    }
+
+    public static bool AddConsumableCost(long silver)
+    {
+        lock (Gate)
+        {
+            if (!_showEconomy || !IdentifyLocked() || silver < 0 || silver > 9007199254740991L - _consumables) return false;
+            _consumables += silver;
+            _consumablesReported = true;
+            return true;
+        }
+    }
 
     private static void ResetLocked(string? player, string? region)
     {
         _character = player; _region = region; _started = DateTime.UtcNow;
         _kills = _deaths = _loot = _profit = 0;
-        _lootUnknown = _hasProfit = false;
+        _gearLoss = _consumables = 0;
+        _lootUnknown = _hasProfit = _lossUnknown = _consumablesReported = false;
         Recent.Clear();
         _lastPickup = null;
     }
@@ -109,14 +133,20 @@ public static class LocalLiveOverlay
         return true;
     }
 
-    public static void Death(string? localPlayer, bool ownDeath, bool personalKill, string? victim, long victimId, long killerId)
+    public static void Death(string? localPlayer, bool ownDeath, bool personalKill, string? victim, long victimId, long killerId, long? estimatedLoss = null)
     {
         try { lock (Gate)
         {
             if (!IdentifyLocked() || !string.Equals(localPlayer, _character, StringComparison.OrdinalIgnoreCase)
                 || (!ownDeath && (!personalKill || string.IsNullOrWhiteSpace(victim)))) return;
             if (!FirstLocked($"death:{victimId}:{killerId}:{victim}", TimeSpan.FromSeconds(20))) return;
-            if (ownDeath) _deaths++; else _kills++;
+            if (ownDeath)
+            {
+                _deaths++;
+                if (estimatedLoss is not { } loss || loss < 0 || loss > 9007199254740991L - _gearLoss) _lossUnknown = true;
+                else _gearLoss += loss;
+            }
+            else _kills++;
         } } catch { }
     }
 
@@ -124,7 +154,7 @@ public static class LocalLiveOverlay
     {
         try { lock (Gate)
         {
-            if (!IdentifyLocked() || !string.Equals(player, _character, StringComparison.OrdinalIgnoreCase) || quantity <= 0) return;
+            if (pickupTime < _started || !IdentifyLocked() || !string.Equals(player, _character, StringComparison.OrdinalIgnoreCase) || quantity <= 0) return;
             var pickup = new ImortaisLootRules.LootKey(player, from, itemIndex, quantity, pickupTime);
             if (ImortaisLootRules.IsSamePickup(_lastPickup, pickup)) return;
             _lastPickup = pickup;
@@ -160,8 +190,17 @@ public static class LocalLiveOverlay
             var metrics = new Dictionary<string, long?> { ["kills"] = ready ? _kills : null, ["deaths"] = ready ? _deaths : null,
                 ["loot"] = ready && !_lootUnknown ? _loot : null };
             if (_showProfit) metrics["profit"] = ready && _hasProfit ? _profit : null;
+            if (_showEconomy)
+            {
+                metrics["gear"] = ready ? PersonalActivityHistory.EstimateCurrentGear(
+                    ServiceLocator.Resolve<TrackingController>()) : null;
+                metrics["gearLoss"] = ready && !_lossUnknown ? _gearLoss : null;
+                metrics["consumables"] = ready && _consumablesReported ? _consumables : null;
+                metrics["result"] = ready ? LiveEconomyMath.Result(metrics["loot"], metrics["gearLoss"], metrics["consumables"]) : null;
+            }
             return JsonSerializer.SerializeToUtf8Bytes(new { version = 1, updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                show = new { kills = true, deaths = true, loot = true, profit = _showProfit }, metrics });
+                show = new { kills = true, deaths = true, loot = true, profit = _showProfit,
+                    gear = _showEconomy, gearLoss = _showEconomy, consumables = _showEconomy, result = _showEconomy }, metrics });
         }
     }
 
