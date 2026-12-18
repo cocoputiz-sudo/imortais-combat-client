@@ -62,11 +62,33 @@ public class DashboardStatistics
         }
     }
 
+    // A new session is a boundary, not a request to destroy the previous one.
+    public StatisticSession BeginNewSession(DateTime startedAtUtc)
+    {
+        lock (_syncRoot)
+        {
+            var previous = GetActiveSession();
+            if (previous == null) return null;
+            EndActiveSession(startedAtUtc);
+            return StartSession(previous.CharacterName, previous.ServerLocation, startedAtUtc);
+        }
+    }
+
     public StatisticSession GetActiveSession()
     {
         lock (_syncRoot)
         {
             return Sessions.LastOrDefault(x => !x.EndedAtUtc.HasValue);
+        }
+    }
+
+    public DateTime GetDashboardReferenceUtc(Guid? selectedSessionId, DateTime nowUtc)
+    {
+        lock (_syncRoot)
+        {
+            if (selectedSessionId.HasValue && Sessions.FirstOrDefault(x => x.Id == selectedSessionId.Value)?.EndedAtUtc is { } endedAtUtc)
+                return endedAtUtc < nowUtc ? endedAtUtc : nowUtc;
+            return nowUtc;
         }
     }
 
@@ -149,13 +171,14 @@ public class DashboardStatistics
         }
     }
 
-    public DashboardStatistics CreateSnapshot()
+    public DashboardStatistics CreateSnapshot(IReadOnlySet<Guid> sessionIds = null)
     {
         lock (_syncRoot)
         {
             return new DashboardStatistics
             {
                 Entries = Entries
+                    .Where(x => sessionIds == null || sessionIds.Contains(x.SessionId))
                     .Select(x => new StatisticEntry
                     {
                         SessionId = x.SessionId,
@@ -182,7 +205,7 @@ public class DashboardStatistics
                         MobUniqueName = x.MobUniqueName
                     })
                     .ToList(),
-                Sessions = Sessions.Select(CloneSession).ToList()
+                Sessions = Sessions.Where(x => sessionIds == null || sessionIds.Contains(x.Id)).Select(CloneSession).ToList()
             };
         }
     }

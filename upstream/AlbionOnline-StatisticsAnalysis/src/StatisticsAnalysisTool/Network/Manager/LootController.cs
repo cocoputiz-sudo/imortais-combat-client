@@ -158,7 +158,6 @@ public class LootController : ILootController
 
         // O War Room recebe o loot antes dos filtros da aba de log: pausar o registro,
         // "só loot da party" ou desligar "loot de jogador" mudam só a tela deste PC.
-        PersonalActivityHistory.Loot(loot.LootedByName, loot.LootedFromName, loot.ItemIndex, loot.Quantity, item, loot.UtcPickupTime);
         LocalLiveOverlay.Loot(loot.LootedByName, loot.LootedFromName, loot.ItemIndex, loot.Quantity, item == null ? 0d : Convert.ToDouble(item.AverageEstMarketValue), loot.UtcPickupTime);
         SendLootToWarRoom(loot, item, lootedByUser?.Value?.Guild, clusterName);
 

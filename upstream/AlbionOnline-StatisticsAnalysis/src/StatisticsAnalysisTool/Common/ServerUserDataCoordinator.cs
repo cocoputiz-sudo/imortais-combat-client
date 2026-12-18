@@ -1,4 +1,5 @@
 using Serilog;
+using StatisticsAnalysisTool.Common.UserSettings;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Network;
 using StatisticsAnalysisTool.Network.Manager;
@@ -88,6 +89,9 @@ public sealed class ServerUserDataCoordinator
             {
                 await LoadCurrentServerUserDataAsync().ConfigureAwait(false);
             }
+
+            // The next offline startup opens the region actually used last, unless the player changes it in Settings.
+            SettingsController.CurrentSettings.StartupUserDataServerLocation = currentServerLocation;
 
             if (resetPartyAfterConfirmedServerDetection)
             {

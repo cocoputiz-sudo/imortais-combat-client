@@ -13,7 +13,6 @@ public sealed class StatisticSessionStorage
 {
     private const int MaxConcurrentSessionFileLoads = 10;
     private const string SessionFileSearchPattern = "statistics-*.json";
-    private const string ObsoleteStatisticsFileName = "Stats.json";
 
     public async Task<DashboardStatistics> LoadAsync(DateTime nowUtc)
     {
@@ -22,7 +21,7 @@ public sealed class StatisticSessionStorage
             return new DashboardStatistics();
         }
 
-        DeleteObsoleteStatisticsFile();
+        // Preserve older Stats.json without importing it twice or deleting the user's history.
         var sessionFilePaths = Directory
             .EnumerateFiles(AppDataPaths.StatisticsDataDirectory, SessionFileSearchPattern, SearchOption.TopDirectoryOnly)
             .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
@@ -72,16 +71,18 @@ public sealed class StatisticSessionStorage
             return false;
         }
 
+        var directory = AppDataPaths.StatisticsDataDirectory;
+        var server = AppDataPaths.ActiveUserDataServerLocation;
         var requestedSessionIds = sessionIds.ToHashSet();
         var sessionFiles = statistics.Sessions
-            .Where(x => requestedSessionIds.Contains(x.Id))
+            .Where(x => requestedSessionIds.Contains(x.Id) && x.ServerLocation == server)
             .Select(session => new StatisticSessionFile
             {
                 Session = CloneSession(session),
                 Entries = statistics.Entries.Where(x => x.SessionId == session.Id).Select(CloneEntry).OrderBy(x => x.OccurredAtUtc).ToList()
             })
             .ToArray();
-        var saveResults = await Task.WhenAll(sessionFiles.Select(SaveSessionFileAsync)).ConfigureAwait(false);
+        var saveResults = await Task.WhenAll(sessionFiles.Select(file => SaveSessionFileAsync(file, directory))).ConfigureAwait(false);
         return sessionFiles.Length == requestedSessionIds.Count && saveResults.All(x => x);
     }
 
@@ -130,29 +131,14 @@ public sealed class StatisticSessionStorage
         return $"statistics-{session.Id:N}-{session.StartedAtUtc:yyyyMMdd-HHmmss}.json";
     }
 
-    private static void DeleteObsoleteStatisticsFile()
-    {
-        var obsoleteFilePath = AppDataPaths.UserDataFile(ObsoleteStatisticsFileName);
-        if (!File.Exists(obsoleteFilePath))
-        {
-            return;
-        }
-
-        FileController.DeleteFile(obsoleteFilePath);
-        if (!File.Exists(obsoleteFilePath))
-        {
-            Log.Information("Obsolete statistics file deleted. File={File}", obsoleteFilePath);
-        }
-    }
-
     private static async Task<StatisticSessionFile> LoadSessionFileAsync(string path)
     {
         return await FileController.LoadAsync<StatisticSessionFile>(path, IsValidSessionFile).ConfigureAwait(false);
     }
 
-    private static async Task<bool> SaveSessionFileAsync(StatisticSessionFile sessionFile)
+    private static async Task<bool> SaveSessionFileAsync(StatisticSessionFile sessionFile, string directory)
     {
-        var filePath = Path.Combine(AppDataPaths.StatisticsDataDirectory, GetSessionFileName(sessionFile.Session));
+        var filePath = Path.Combine(directory, GetSessionFileName(sessionFile.Session));
         return await FileController.SaveAsync(sessionFile, filePath, IsValidSessionFile).ConfigureAwait(false);
     }
 
@@ -195,6 +181,7 @@ public sealed class StatisticSessionStorage
             LootAreaIndex = entry.LootAreaIndex,
             LootAreaClusterType = entry.LootAreaClusterType,
             LootAreaEnteredAtUtc = entry.LootAreaEnteredAtUtc,
+            TreasureRarity = entry.TreasureRarity,
             ItemQuality = entry.ItemQuality,
             CombatAreaIndex = entry.CombatAreaIndex,
             CombatAreaClusterType = entry.CombatAreaClusterType,

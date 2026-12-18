@@ -1,5 +1,4 @@
 using StatisticsAnalysisTool.Common;
-using StatisticsAnalysisTool.Imortais;
 using System.Threading;
 using StatisticsAnalysisTool.Enumerations;
 using StatisticsAnalysisTool.Models;
@@ -96,8 +95,6 @@ public class TreasureController
         if (_trackingController.EntityController.LocalUserData?.Guid is { } localPlayerGuid
             && openedBy.Contains(localPlayerGuid))
         {
-            PersonalActivityHistory.Chest(_trackingController.EntityController.LocalUserData?.Username,
-                treasure.TreasureRarity.ToString(), treasure.TreasureType.ToString());
             _trackingController.StatisticController.AddLootedChest(treasure.TreasureRarity);
         }
 

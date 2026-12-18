@@ -48,7 +48,7 @@ public class StatisticSessionStorageTests
     }
 
     [Test]
-    public async Task Load_WithStatsJson_DoesNotImportLegacyData()
+    public async Task Load_WithStatsJson_PreservesOriginalWithoutImportingDuplicates()
     {
         var testDirectory = CreateTestDirectory();
 
@@ -69,7 +69,7 @@ public class StatisticSessionStorageTests
             loadedStatistics.Entries.Should().BeEmpty();
             Directory.GetFiles(AppDataPaths.StatisticsDataDirectory, "statistics-*.json")
                 .Should().BeEmpty();
-            File.Exists(obsoleteFilePath).Should().BeFalse();
+            File.Exists(obsoleteFilePath).Should().BeTrue();
         }
         finally
         {
@@ -160,6 +160,50 @@ public class StatisticSessionStorageTests
 
         StatisticSessionStorage.GetSessionFileName(session).Should().Be(
             "statistics-8b2bbd4851bc46c9a88dd65ea887cb6a-20260802-131415.json");
+    }
+
+    [Test]
+    public async Task SaveAndLoad_ChestRaritiesAndSessionRollover_ArePreserved()
+    {
+        var testDirectory = CreateTestDirectory();
+        try
+        {
+            using var _ = AppDataPaths.UseRuntimeBaseDirectoryForTests(testDirectory);
+            AppDataPaths.SetActiveUserDataServer(ServerLocation.America);
+            var statistics = new DashboardStatistics();
+            var now = DateTime.UtcNow;
+            var previous = statistics.StartSession("MackNa", ServerLocation.America, now.AddHours(-2));
+            foreach (var rarity in new[] { TreasureRarity.Common, TreasureRarity.Uncommon, TreasureRarity.Rare, TreasureRarity.Legendary })
+                statistics.Add(new StatisticEntry
+                {
+                    SessionId = previous.Id, OccurredAtUtc = now.AddHours(-1),
+                    ValueType = ValueType.LootedChest, Value = 1, TreasureRarity = rarity,
+                    ClusterMode = ClusterMode.AvalonTunnel
+                });
+            foreach (var type in new[] { ValueType.Fame, ValueType.ReSpec, ValueType.Silver, ValueType.Might,
+                         ValueType.Favor, ValueType.FactionPoints, ValueType.FactionStanding, ValueType.LootValue, ValueType.PlayerKill })
+                statistics.Add(new StatisticEntry { SessionId = previous.Id, OccurredAtUtc = now.AddMinutes(-5), ValueType = type, Value = 1 });
+            var next = statistics.BeginNewSession(now);
+            next.Id.Should().NotBe(previous.Id);
+            previous.EndedAtUtc.Should().Be(now);
+            statistics.GetActiveSession().Id.Should().Be(next.Id);
+            statistics.GetDashboardReferenceUtc(previous.Id, now.AddDays(1)).Should().Be(now);
+            statistics.GetDashboardReferenceUtc(next.Id, now.AddDays(1)).Should().Be(now.AddDays(1));
+            statistics.GetDashboardReferenceUtc(null, now.AddDays(1)).Should().Be(now.AddDays(1));
+            var snapshot = statistics.CreateSnapshot(new HashSet<Guid> { previous.Id });
+            snapshot.Sessions.Should().ContainSingle();
+            snapshot.Entries.Should().HaveCount(13);
+            var storage = new StatisticSessionStorage();
+            (await storage.SaveSessionsAsync(snapshot, [previous.Id])).Should().BeTrue();
+            var loaded = await storage.LoadAsync(now);
+            loaded.Entries.Should().HaveCount(13);
+            loaded.Entries.Where(e => e.ValueType == ValueType.LootedChest).Select(e => e.TreasureRarity)
+                .Should().BeEquivalentTo(new[] { TreasureRarity.Common, TreasureRarity.Uncommon, TreasureRarity.Rare, TreasureRarity.Legendary });
+            loaded.Sessions.Should().ContainSingle(s => s.Id == previous.Id);
+            loaded.Entries.Should().Contain(e => e.ValueType == ValueType.FactionPoints);
+            loaded.Entries.Should().Contain(e => e.ValueType == ValueType.Fame);
+        }
+        finally { Directory.Delete(testDirectory, true); }
     }
 
     private static DashboardStatistics CreateStatisticsWithSessions(int sessionCount)
