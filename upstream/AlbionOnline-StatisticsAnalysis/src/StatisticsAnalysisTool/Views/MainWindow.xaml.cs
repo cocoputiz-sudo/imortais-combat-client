@@ -576,16 +576,21 @@ public partial class MainWindow
             LocalOverlayToggle.Content = "INICIAR PLACAR OBS";
             OverlayProfitCheckBox.IsEnabled = true;
             OverlayEconomyCheckBox.IsEnabled = true;
+            OverlaySoundCheckBox.IsEnabled = true;
+            OverlayReplayCheckBox.IsEnabled = true;
             LocalOverlayStatusText.Text = "Desligado · dados locais";
             return;
         }
-        if (!LocalLiveOverlay.Start(OverlayProfitCheckBox.IsChecked == true, OverlayEconomyCheckBox.IsChecked == true))
+        if (!LocalLiveOverlay.Start(OverlayProfitCheckBox.IsChecked == true, OverlayEconomyCheckBox.IsChecked == true,
+            OverlaySoundCheckBox.IsChecked == true, OverlayReplayCheckBox.IsChecked == true))
         {
             LocalOverlayStatusText.Text = "Não foi possível abrir a porta local 17843.";
             return;
         }
         OverlayProfitCheckBox.IsEnabled = false;
         OverlayEconomyCheckBox.IsEnabled = false;
+        OverlaySoundCheckBox.IsEnabled = false;
+        OverlayReplayCheckBox.IsEnabled = false;
         LocalOverlayToggle.Content = "PARAR PLACAR OBS";
         LocalOverlayStatusText.Text = "Ativo somente neste PC. Copie a URL para uma fonte Navegador no OBS.";
     }
@@ -595,6 +600,21 @@ public partial class MainWindow
         if (!LocalLiveOverlay.Running) { LocalOverlayStatusText.Text = "Inicie o placar primeiro."; return; }
         try { System.Windows.Clipboard.SetText(LocalLiveOverlay.Url); LocalOverlayStatusText.Text = "URL copiada · use uma fonte Navegador 1920 × 110."; }
         catch { LocalOverlayStatusText.Text = "Não foi possível copiar a URL."; }
+    }
+
+    private void LocalOverlayTestSound_Click(object sender, RoutedEventArgs e)
+    {
+        LocalOverlayStatusText.Text = LocalLiveOverlay.TestSound()
+            ? "Som de teste solicitado ao OBS. Não altera o placar."
+            : "Inicie o placar com sons habilitados e personagem identificado.";
+    }
+
+    private void LocalOverlayCopyReplay_Click(object sender, RoutedEventArgs e)
+    {
+        var url = LocalLiveOverlay.ReplayUrl;
+        if (string.IsNullOrEmpty(url)) { LocalOverlayStatusText.Text = "Inicie o placar com replay habilitado."; return; }
+        try { System.Windows.Clipboard.SetText(url); LocalOverlayStatusText.Text = "URL copiada · fonte Navegador 640 × 360, separada, transparente fora do replay."; }
+        catch { LocalOverlayStatusText.Text = "Não foi possível copiar a URL do replay."; }
     }
 
     private void LocalOverlayReset_Click(object sender, RoutedEventArgs e)

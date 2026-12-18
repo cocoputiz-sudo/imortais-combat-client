@@ -349,7 +349,12 @@ internal sealed class WindowsHighlightCaptureSession : IDisposable
                         audioBounds.Start100Ns);
                 }
 
-                var detached=new DetachedReplaySnapshot(video,outputType,audioSnapshot);
+                // Exact event position relative to the first encoded keyframe, not a hard-coded 45s.
+                var eventTimestamp=HighlightTimeline.QpcToVideoTimestamp100Ns(plan.FirstEventQpc100Ns,videoEpochSystemTicks);
+                var eventOffset=(eventTimestamp-video.SourceStartTimestamp100Ns)/(double)TimeSpan.TicksPerSecond;
+                var last=video.Samples[video.Count-1];
+                var clipSeconds=(last.Timestamp100Ns+last.Duration100Ns)/(double)TimeSpan.TicksPerSecond;
+                var detached=new DetachedReplaySnapshot(video,outputType,audioSnapshot,eventOffset,clipSeconds);
                 video=null;
                 outputType=null;
                 audioSnapshot=null;
@@ -697,13 +702,17 @@ internal sealed class WindowsHighlightCaptureSession : IDisposable
         public DetachedReplaySnapshot(
             EncodedSampleRing.ClipSnapshot video,
             IMFMediaType outputType,
-            PcmAudioRing.AudioSnapshot? audio)
+            PcmAudioRing.AudioSnapshot? audio, double eventOffsetSeconds, double clipSeconds)
         {
+            EventOffsetSeconds=eventOffsetSeconds;
+            ClipSeconds=clipSeconds;
             Video=video;
             OutputType=outputType;
             Audio=audio;
         }
 
+        public double EventOffsetSeconds{get;}
+        public double ClipSeconds{get;}
         public EncodedSampleRing.ClipSnapshot Video{get;}
         public IMFMediaType OutputType{get;}
         public PcmAudioRing.AudioSnapshot? Audio{get;}
@@ -757,3 +766,4 @@ internal sealed class WindowsHighlightCaptureSession : IDisposable
         long AudioGapsDetected,
         string? AudioError);
 }
+
