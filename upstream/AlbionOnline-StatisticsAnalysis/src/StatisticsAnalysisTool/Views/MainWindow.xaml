@@ -350,9 +350,7 @@
 
                             <Border Style="{StaticResource Dashboard.Section}" Padding="16,12,16,14" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock Text="Mercado privado · WAR ROOM LIVE" Style="{StaticResource Dashboard.SectionTitle}" />
-                                    <CheckBox x:Name="PrivateMarketCheckBox" Margin="0,8,0,0" Content="Enviar cotações anônimas ao meu War Room" Click="PrivateMarket_Click" />
-                                    <TextBlock x:Name="PrivateMarketStatusText" TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.4}" Margin="0,4,0,8" />
+                                    <TextBlock Text="WAR ROOM LIVE · Placar local" Style="{StaticResource Dashboard.SectionTitle}" />
                                     <TextBlock Text="Histórico de compras e vendas permanece neste PC. Ative o monitoramento na aba de Comércio." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" />
                                     <CheckBox x:Name="OverlayProfitCheckBox" Margin="0,8,0,0" Content="Mostrar também o saldo comercial estimado na live" />
                                     <WrapPanel Margin="0,8,0,0">
@@ -560,7 +558,19 @@
             </TabItem>
             <TabItem Header="{Binding Translation.TradeMonitoring, FallbackValue=TRADE__MONITORING}" Tag="pack://application:,,,/Assets/Navigation/market.png">
                 <Grid Style="{StaticResource TabItemGridStyle}">
-                    <userControls:TradeMonitoringControl DataContext="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=DataContext}" />
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Style="{StaticResource Dashboard.Section}" Padding="12" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="Mercado da comunidade · War Room" Style="{StaticResource Dashboard.SectionTitle}" />
+                            <CheckBox x:Name="PrivateMarketCheckBox" Margin="0,8,0,0" Content="Compartilhar cotações públicas do mercado" Click="PrivateMarket_Click" />
+                            <TextBlock Text="Ajude o Craft de todas as guildas, mesmo sem parear o Client. Enviamos somente preços públicos observados no mercado, não seu histórico pessoal. O envio é voluntário e pode ser desativado." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" Margin="0,4,0,4" />
+                            <TextBlock x:Name="PrivateMarketStatusText" TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.4}" />
+                        </StackPanel>
+                    </Border>
+                    <userControls:TradeMonitoringControl Grid.Row="1" DataContext="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=DataContext}" />
                 </Grid>
             </TabItem>
             <TabItem Visibility="Collapsed" Header="{Binding Translation.Gathering, FallbackValue=GATHERING}" Tag="pack://application:,,,/Assets/Navigation/pickaxe.png">
