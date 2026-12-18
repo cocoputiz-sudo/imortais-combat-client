@@ -557,15 +557,14 @@ public partial class MainWindow
 
     private void UpdateEconomyPilotUi()
     {
-        if (PrivateMarketCheckBox != null) PrivateMarketCheckBox.IsChecked = ImortaisEventBridge.IsPrivateMarketUploadEnabled;
+        if (PrivateMarketCheckBox != null) PrivateMarketCheckBox.IsChecked = PrivateMarketCapture.Enabled;
         if (PrivateMarketStatusText != null)
-            PrivateMarketStatusText.Text = ImortaisEventBridge.IsPrivateMarketUploadEnabled
-                ? PrivateMarketCapture.Status : "Desligado · nenhuma cotação enviada.";
+            PrivateMarketStatusText.Text = PrivateMarketCapture.Status;
     }
 
     private void PrivateMarket_Click(object sender, RoutedEventArgs e)
     {
-        ImortaisEventBridge.SetPrivateMarketUpload(PrivateMarketCheckBox.IsChecked == true);
+        PrivateMarketCapture.SetEnabled(PrivateMarketCheckBox.IsChecked == true);
         UpdateEconomyPilotUi();
     }
 
