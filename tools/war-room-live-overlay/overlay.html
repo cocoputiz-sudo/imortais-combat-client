@@ -1,98 +1,16 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WAR ROOM LIVE · Placar</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAR ROOM LIVE · Placar</title>
 <style>
-:root {
-  color-scheme: dark;
-  font-family: 'Segoe UI', Arial, sans-serif;
-  --gold: #d6b178;
-  --ink: #f5f2ec;
-  --muted: #c0c0bb;
-  --line: rgba(214,177,120,.25);
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
-.bar {
-  height: 100%; width: 100%; display: flex; flex-direction: column;
-  position: relative; padding: 10px 26px 12px; color: var(--ink);
-  background: linear-gradient(120deg, #171d21 0%, #1b2023 70%, #28231e 100%);
-  border-top: 2px solid var(--gold);
-}
-.heading { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 4px 8px; border-bottom: 1px solid var(--line); min-width: 0; }
-.brand { display: flex; align-items: baseline; gap: 18px; min-width: 0; }
-.brand strong { font-size: clamp(24px,2.65vw,45px); font-weight: 850; line-height: 1.05; letter-spacing: .075em; white-space: nowrap; }
-.brand em { font-style: normal; color: var(--gold); }
-.brand span { color: var(--muted); font-size: clamp(12px,1.15vw,18px); letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
-.status { color: var(--muted); font-size: clamp(12px,1vw,16px); font-weight: 700; text-align: right; letter-spacing: .06em; white-space: nowrap; }
-.status.demo { color: var(--gold); }
-.metrics { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.metric-row { flex: 1; display: flex; align-items: stretch; min-height: 0; }
-.metric-row + .metric-row { border-top: 1px solid var(--line); }
-.metric-row[hidden] { display: none !important; }
-.metric { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 4px 20px; border-right: 1px solid rgba(255,255,255,.09); }
-.metric:last-child { border-right: 0; }
-.metric[hidden] { display: none !important; }
-.label { font-size: clamp(13px,1.2vw,18px); letter-spacing: .055em; text-transform: uppercase; font-weight: 650; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.value { font-size: clamp(24px,2.5vw,42px); font-weight: 800; line-height: 1.06; letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sub { font-size: clamp(11px,.95vw,15px); line-height: 1.12; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.primary .value { font-size: clamp(27px,2.9vw,47px); }
-.positive { color: #8cdda8; }
-.negative { color: #ffaaa4; }
-.loot { color: var(--gold); }
-#result-tile { background: linear-gradient(105deg,rgba(214,177,120,.07),transparent); }
-#result-tile .label { color: var(--gold); }
-#result.positive { color: #8cdda8; }
-#result.negative { color: #ffaaa4; }
-
-/* Existing short OBS browser sources keep a single readable strip.
-   Full-height source replaces the old fixed logo and repeated mini-brand. */
-@media (max-height: 239px) {
-  .bar { padding: 4px 10px; }
-  .heading { padding: 0; border: 0; justify-content: flex-end; }
-  .brand { display: none; }
-  .status { font-size: 12px; line-height: 1.15; }
-  .status:empty { display: none; }
-  .metrics { flex-direction: row; align-items: stretch; }
-  .metrics .metric-row { display: contents; }
-  .metric { text-align: center; padding: 2px 8px; }
-  .metric:not([hidden]):last-child { border-right: 1px solid rgba(255,255,255,.09); }
-  .label { font-size: clamp(10px, .95vw, 17px); }
-  .value, .primary .value { font-size: clamp(19px, 2.1vw, 40px); }
-  .sub { font-size: clamp(9px, .65vw, 13px); }
-}
-@media (min-height: 240px) and (max-width: 950px) {
-  .bar { padding: 8px 12px; }
-  .heading { padding-bottom: 6px; }
-  .brand { display: block; }
-  .brand span { display: block; margin-top: 3px; }
-  .metric { padding: 3px 10px; }
-}
-</style>
-</head>
-<body>
-<main class="bar">
-  <header class="heading">
-    <div class="brand"><strong>WAR ROOM <em>LIVE</em></strong><span>Albion Online · Sessão</span></div>
-    <div class="status" id="status">AGUARDANDO CLIENT</div>
-  </header>
-  <div class="metrics">
-    <div class="metric-row primary" hidden>
-      <section class="metric" id="kills-tile" hidden><div class="label">Abates</div><div id="kills" class="value positive">—</div><div class="sub" id="kd">K/D: —</div></section>
-      <section class="metric" id="deaths-tile" hidden><div class="label">Mortes</div><div id="deaths" class="value negative">—</div><div class="sub">observadas</div></section>
-      <section class="metric" id="loot-tile" hidden><div class="label">Saques</div><div id="loot" class="value loot">—</div><div class="sub">valor estimado · prata</div></section>
-      <section class="metric" id="result-tile" hidden><div class="label">Resultado</div><div id="result" class="value">—</div><div class="sub">estimado · saque − custos</div></section>
-    </div>
-    <div class="metric-row secondary" hidden>
-      <section class="metric" id="gear-tile" hidden><div class="label">Equipamento</div><div id="gear" class="value">—</div><div class="sub">gear atual estimado</div></section>
-      <section class="metric" id="gearLoss-tile" hidden><div class="label">Perdas</div><div id="gearLoss" class="value negative">—</div><div class="sub">gear perdido estimado</div></section>
-      <section class="metric" id="consumables-tile" hidden><div class="label">Consumíveis</div><div id="consumables" class="value">—</div><div class="sub">custo informado</div></section>
-      <section class="metric" id="profit-tile" hidden><div class="label">Saldo comercial</div><div id="profit" class="value">—</div><div class="sub">saldo de ordens · estimado</div></section>
-    </div>
-  </div>
-</main>
-<script src="overlay.js"></script>
-</body>
-</html>
+:root{color-scheme:dark;font-family:'Segoe UI',Arial,sans-serif;--gold:#d3ab65;--ink:#fcf7ed;--muted:#c5c2b8}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden}.bar{height:100%;min-height:110px;display:flex;align-items:center;justify-content:center;gap:0;position:relative;padding:12px 24px;background:linear-gradient(90deg,rgba(11,17,22,.97),rgba(21,29,35,.96) 50%,rgba(10,17,22,.97));border-top:2px solid var(--gold);border-bottom:1px solid #987444;color:var(--ink)}.brand{width:200px;flex:none;border-right:1px solid #766140;padding-right:28px;margin-right:18px}.brand strong{display:block;font-size:clamp(17px,1.6vw,30px);letter-spacing:.11em;line-height:1.05;color:var(--gold);font-weight:800}.brand span{display:inline-block;margin-top:8px;font-size:14px;letter-spacing:.12em;font-weight:700;color:var(--muted)}.metrics{display:flex;width:100%;justify-content:space-around;align-items:center;flex:1;min-width:0}.metric{flex:1;min-width:0;text-align:center;padding:0 8px;border-right:1px solid #3a4144}.metric:last-child{border-right:0}.label{font-size:clamp(12px,.94vw,18px);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:650;white-space:nowrap}.value{display:block;margin-top:3px;font-size:clamp(22px,2.1vw,40px);font-weight:800;line-height:1.05;letter-spacing:-.045em;font-variant-numeric:tabular-nums}.sub{color:#bcb4a6;font-size:clamp(10px,.65vw,13px);margin-top:4px;white-space:nowrap}.positive{color:#85d9a1}.negative{color:#ff9c96}.loot{color:var(--gold)}.metric[hidden]{display:none!important}.status{position:absolute;right:24px;top:5px;color:var(--muted);font-size:12px;letter-spacing:.06em}.demo{color:#f7cc79;font-weight:800}@media(max-width:950px){.brand{width:145px;padding-right:10px;margin-right:5px}.bar{padding:6px 8px}.brand span{font-size:10px}.sub{font-size:10px}.status{right:8px;font-size:9px}}
+</style></head>
+<body><main class="bar"><div class="brand"><strong>WAR ROOM</strong><span>LIVE · SESSÃO</span></div><div class="metrics">
+<section class="metric" id="kills-tile"><div class="label">Abates</div><div id="kills" class="value positive">—</div><div class="sub" id="kd">K/D: —</div></section>
+<section class="metric" id="deaths-tile"><div class="label">Mortes</div><div id="deaths" class="value negative">—</div><div class="sub">observadas</div></section>
+<section class="metric" id="loot-tile"><div class="label">Saques</div><div id="loot" class="value loot">—</div><div class="sub">prata estimada</div></section>
+<section class="metric" id="profit-tile"><div class="label">Comércio</div><div id="profit" class="value">—</div><div class="sub">saldo de ordens est.</div></section>
+<section class="metric" id="gear-tile" hidden><div class="label">Gear</div><div id="gear" class="value">—</div><div class="sub">último observado · est.</div></section>
+<section class="metric" id="gearLoss-tile" hidden><div class="label">Perdas</div><div id="gearLoss" class="value negative">—</div><div class="sub">gear estimado</div></section>
+<section class="metric" id="consumables-tile" hidden><div class="label">Consumíveis</div><div id="consumables" class="value">—</div><div class="sub">custo informado</div></section>
+<section class="metric" id="result-tile" hidden><div class="label">Resultado</div><div id="result" class="value">—</div><div class="sub">saque − custos · est.</div></section>
+</div><div class="status" id="status">AGUARDANDO CLIENT</div></main><script src="overlay.js"></script></body></html>
