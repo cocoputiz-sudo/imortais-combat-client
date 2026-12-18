@@ -46,6 +46,9 @@ public class StatisticController
     private readonly Dictionary<Guid, long> _dirtySessionVersions = [];
     private readonly SemaphoreSlim _sessionPersistenceSemaphore = new(1, 1);
     private readonly Dispatcher _uiDispatcher;
+    private readonly Timer _statisticsCheckpointTimer;
+    private int _checkpointRunning;
+    private ServerLocation _loadedStatisticsServer = ServerLocation.Unknown;
     private readonly DispatcherTimer _dashboardChartRefreshTimer;
     private readonly Dictionary<ValueType, LineSeries<ObservablePoint>> _dashboardChartSeries = [];
     private readonly Dictionary<ValueType, ObservableCollection<ObservablePoint>> _dashboardChartPoints = [];
@@ -66,6 +69,17 @@ public class StatisticController
             OnDashboardChartRefreshTimerTick,
             _uiDispatcher);
         _dashboardChartRefreshTimer.Stop();
+        // One bounded, low-frequency background checkpoint; reuse the native session store.
+        _statisticsCheckpointTimer = new Timer(_state => { _ = CheckpointStatisticsAsync(); }, null,
+            TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    private async System.Threading.Tasks.Task CheckpointStatisticsAsync()
+    {
+        if (Interlocked.Exchange(ref _checkpointRunning, 1) != 0) return;
+        try { await SaveInFileAsync().ConfigureAwait(false); }
+        catch (Exception exception) { Log.Warning(exception, "Statistics checkpoint failed"); }
+        finally { Volatile.Write(ref _checkpointRunning, 0); }
     }
 
     #region Dashboard
@@ -718,6 +732,7 @@ public class StatisticController
 
             if (isNewSession)
             {
+                if (previousSessionId.HasValue) MarkSessionDirtyInternal(previousSessionId.Value);
                 MarkSessionDirtyInternal(session.Id);
             }
         }
@@ -760,30 +775,29 @@ public class StatisticController
 
     public async System.Threading.Tasks.Task<bool> ResetSessionAsync()
     {
-        Guid sessionId;
-        string characterName;
+        Guid newSessionId;
         lock (_syncRoot)
         {
             var activeSession = _dashboardStatistics.GetActiveSession();
-            if (activeSession == null)
-            {
+            if (activeSession == null || activeSession.ServerLocation != AppDataPaths.ActiveUserDataServerLocation)
                 return false;
-            }
 
-            sessionId = activeSession.Id;
-            characterName = activeSession.CharacterName;
-        }
-
-        if (!await RemoveSessionAsync(sessionId, true))
-        {
-            return false;
+            var next = _dashboardStatistics.BeginNewSession(DateTime.UtcNow);
+            if (next == null) return false;
+            MarkSessionDirtyInternal(activeSession.Id);
+            MarkSessionDirtyInternal(next.Id);
+            _pendingPlayerKills.Clear();
+            newSessionId = next.Id;
         }
 
         _trackingController.LiveStatsTracker?.Stop();
-        StartSession(characterName);
+        _trackingController.LiveStatsTracker?.Reset();
+        _trackingController.LiveStatsTracker?.Start();
+        RefreshDashboardSessionFilters(newSessionId);
         UpdateRepairCostsUi();
         UpdateDailyChart(true);
-        Log.Information("Statistics session reset");
+        await SaveInFileAsync().ConfigureAwait(false);
+        Log.Information("New statistics session started; previous session retained");
         return true;
     }
 
@@ -892,7 +906,8 @@ public class StatisticController
             return;
         }
 
-        var chartBuckets = CreateChartBuckets(selectedRange);
+        var referenceUtc = GetDashboardReferenceUtc(DateTime.UtcNow);
+        var chartBuckets = CreateChartBuckets(selectedRange, referenceUtc);
         var currentRangeBucketStarts = chartBuckets.Select(x => x.Start).ToArray();
         var previousRangeBucketStarts = currentRangeBucketStarts
             .Select(x => AddBuckets(x, -selectedRange.BucketCount, selectedRange.Unit))
@@ -922,7 +937,7 @@ public class StatisticController
 
         if ((updateScopes & DashboardUpdateScope.Combat) != 0)
         {
-            UpdateDashboardCombatStatistics(selectedRange);
+            UpdateDashboardCombatStatistics(chartBuckets[0].Start.ToUniversalTime(), referenceUtc.AddTicks(1));
         }
 
         if ((updateScopes & DashboardUpdateScope.Mobs) != 0)
@@ -962,7 +977,7 @@ public class StatisticController
                 currentRangeBucketStarts,
                 previousRangeBucketStarts,
                 chartBuckets[0].Start,
-                DateTime.UtcNow);
+                referenceUtc);
         }
 
         if ((updateScopes & DashboardUpdateScope.Chart) != 0)
@@ -1104,6 +1119,7 @@ public class StatisticController
             return;
         }
 
+        nowUtc = GetDashboardReferenceUtc(nowUtc);
         var currentPeriodStart = AlignToBucketStart(nowUtc.ToLocalTime(), selectedRange.Unit);
         var rangeStart = AddBuckets(currentPeriodStart, -(selectedRange.BucketCount - 1), selectedRange.Unit);
 
@@ -1166,7 +1182,7 @@ public class StatisticController
             _ => DashboardBindings.TranslationVsPreviousDay
         };
 
-        UpdateDashboardSessionTime(selectedRange, chartBuckets[0].Start, DateTime.UtcNow);
+        UpdateDashboardSessionTime(selectedRange, chartBuckets[0].Start, GetDashboardReferenceUtc(DateTime.UtcNow));
     }
 
     private void UpdateDashboardFactionSummary(
@@ -1301,10 +1317,8 @@ public class StatisticController
             GetRangeHours(selectedRange));
     }
 
-    private void UpdateDashboardCombatStatistics(DashboardChartRangeOption selectedRange)
+    private void UpdateDashboardCombatStatistics(DateTime rangeStartUtc, DateTime rangeEndUtc)
     {
-        var rangeEndUtc = DateTime.UtcNow;
-        var rangeStartUtc = AddBuckets(rangeEndUtc, -selectedRange.BucketCount, selectedRange.Unit);
         var entries = _statisticsAggregator.GetCombatEntries(
             rangeStartUtc,
             rangeEndUtc,
@@ -2126,10 +2140,16 @@ public class StatisticController
             or DungeonMode.DragonArea;
     }
 
-    private static List<ChartBucket> CreateChartBuckets(DashboardChartRangeOption selectedRange)
+    private DateTime GetDashboardReferenceUtc(DateTime nowUtc)
+    {
+        lock (_syncRoot)
+            return _dashboardStatistics.GetDashboardReferenceUtc(_mainWindowViewModel.SelectedDashboardSessionFilter?.SessionId, nowUtc);
+    }
+
+    private static List<ChartBucket> CreateChartBuckets(DashboardChartRangeOption selectedRange, DateTime referenceUtc)
     {
         var buckets = new List<ChartBucket>(selectedRange.BucketCount);
-        var currentBucketStart = AlignToBucketStart(DateTime.Now, selectedRange.Unit);
+        var currentBucketStart = AlignToBucketStart(referenceUtc.ToLocalTime(), selectedRange.Unit);
 
         for (var i = selectedRange.BucketCount - 1; i >= 0; i--)
         {
@@ -2234,14 +2254,22 @@ public class StatisticController
 
     public async System.Threading.Tasks.Task LoadFromFileAsync()
     {
-        var loadedStatistics = await _sessionStorage.LoadAsync(DateTime.UtcNow);
-
-        lock (_syncRoot)
+        var server = AppDataPaths.ActiveUserDataServerLocation;
+        await _sessionPersistenceSemaphore.WaitAsync();
+        try
         {
-            _dashboardStatistics = loadedStatistics;
-            _statisticsAggregator = new DashboardStatisticsAggregator(loadedStatistics);
-            _dirtySessionVersions.Clear();
+            var loadedStatistics = await _sessionStorage.LoadAsync(DateTime.UtcNow);
+            if (AppDataPaths.ActiveUserDataServerLocation != server) return;
+
+            lock (_syncRoot)
+            {
+                _dashboardStatistics = loadedStatistics;
+                _statisticsAggregator = new DashboardStatisticsAggregator(loadedStatistics);
+                _dirtySessionVersions.Clear();
+                _loadedStatisticsServer = server;
+            }
         }
+        finally { _sessionPersistenceSemaphore.Release(); }
 
         if (_mainWindowViewModel.MainStatusBindings.IsInGame)
         {
@@ -2258,7 +2286,7 @@ public class StatisticController
 
     public async System.Threading.Tasks.Task SaveInFileAsync()
     {
-        await _sessionPersistenceSemaphore.WaitAsync();
+        await _sessionPersistenceSemaphore.WaitAsync().ConfigureAwait(false);
 
         try
         {
@@ -2266,8 +2294,10 @@ public class StatisticController
             Dictionary<Guid, long> dirtySessionVersions;
             lock (_syncRoot)
             {
-                statisticsSnapshot = _dashboardStatistics.CreateSnapshot();
+                if (!AppDataPaths.IsUserDataAvailable || _loadedStatisticsServer != AppDataPaths.ActiveUserDataServerLocation
+                    || _dirtySessionVersions.Count == 0) return;
                 dirtySessionVersions = new Dictionary<Guid, long>(_dirtySessionVersions);
+                statisticsSnapshot = _dashboardStatistics.CreateSnapshot(dirtySessionVersions.Keys.ToHashSet());
             }
 
             if (dirtySessionVersions.Count == 0)
@@ -2277,7 +2307,7 @@ public class StatisticController
 
             var wasSaved = await _sessionStorage.SaveSessionsAsync(
                 statisticsSnapshot,
-                dirtySessionVersions.Keys.ToArray());
+                dirtySessionVersions.Keys.ToArray()).ConfigureAwait(false);
             if (!wasSaved)
             {
                 Log.Warning("Statistics session save was incomplete. Sessions={SessionCount}", dirtySessionVersions.Count);
@@ -2304,7 +2334,7 @@ public class StatisticController
         }
     }
 
-    private void RefreshDashboardSessionFilters()
+    private void RefreshDashboardSessionFilters(Guid? preferredSessionId = null)
     {
         IReadOnlyCollection<StatisticSession> sessionsSnapshot;
         lock (_syncRoot)
@@ -2314,7 +2344,7 @@ public class StatisticController
 
         void ApplyFilters()
         {
-            var selectedSessionId = _mainWindowViewModel.SelectedDashboardSessionFilter?.SessionId
+            var selectedSessionId = preferredSessionId ?? _mainWindowViewModel.SelectedDashboardSessionFilter?.SessionId
                                     ?? SettingsController.CurrentSettings.SelectedDashboardSessionId;
             var filters = new List<DashboardSessionFilterOption>
             {

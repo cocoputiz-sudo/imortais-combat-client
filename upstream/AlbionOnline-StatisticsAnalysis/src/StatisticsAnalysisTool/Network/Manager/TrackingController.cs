@@ -357,7 +357,6 @@ public class TrackingController : ITrackingController
     public async Task SaveDataAsync()
     {
         await Task.WhenAll(
-            StatisticsAnalysisTool.Imortais.PersonalActivityHistory.Ledger.FlushAsync(),
             VaultController.SaveInFileAsync(),
             TradeController.SaveInFileAsync(),
             TreasureController.SaveInFileAsync(),

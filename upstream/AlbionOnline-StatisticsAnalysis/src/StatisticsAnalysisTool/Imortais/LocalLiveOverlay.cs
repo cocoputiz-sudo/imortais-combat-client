@@ -192,7 +192,7 @@ public static class LocalLiveOverlay
             if (_showProfit) metrics["profit"] = ready && _hasProfit ? _profit : null;
             if (_showEconomy)
             {
-                metrics["gear"] = ready ? PersonalActivityHistory.EstimateCurrentGear(
+                metrics["gear"] = ready ? LiveGearEstimator.EstimateCurrentGear(
                     ServiceLocator.Resolve<TrackingController>()) : null;
                 metrics["gearLoss"] = ready && !_lossUnknown ? _gearLoss : null;
                 metrics["consumables"] = ready && _consumablesReported ? _consumables : null;

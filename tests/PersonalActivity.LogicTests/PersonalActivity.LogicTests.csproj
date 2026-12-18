@@ -7,7 +7,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/PersonalActivityLedger.cs" Link="PersonalActivityLedger.cs" />
     <Compile Include="../../upstream/AlbionOnline-StatisticsAnalysis/src/StatisticsAnalysisTool/Imortais/LiveEconomyMath.cs" Link="LiveEconomyMath.cs" />
   </ItemGroup>
 </Project>

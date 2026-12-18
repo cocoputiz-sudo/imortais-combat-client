@@ -37,7 +37,7 @@
                             <Border Grid.Column="0" Style="{StaticResource App.FilterGroup}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding DashboardBindings.TranslationTimeRange, FallbackValue=TIME_RANGE}" Style="{StaticResource App.FilterLabel}" />
-                                    <ComboBox Width="155" ItemsSource="{Binding DashboardChartRanges}" SelectedItem="{Binding SelectedDashboardChartRange, Mode=TwoWay}" DisplayMemberPath="Name" SelectionChanged="DashboardChartRange_SelectionChanged" />
+                                    <ComboBox Width="155" ToolTip="Filtra o período exibido; não apaga os registros anteriores." ItemsSource="{Binding DashboardChartRanges}" SelectedItem="{Binding SelectedDashboardChartRange, Mode=TwoWay}" DisplayMemberPath="Name" SelectionChanged="DashboardChartRange_SelectionChanged" />
                                 </StackPanel>
                             </Border>
 
@@ -82,16 +82,16 @@
 
                             <Border Grid.Column="3" Style="{StaticResource App.FilterGroup}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding DashboardBindings.TranslationResetSessionOnMapChange, FallbackValue=RESET_SESSION_ON_MAP_CHANGE}" Style="{StaticResource App.FilterLabel}" />
+                                    <TextBlock Text="Nova sessão ao mudar mapa" Style="{StaticResource App.FilterLabel}" />
                                     <CheckBox Width="190" IsChecked="{Binding IsTrackingResetByMapChangeActive}" IsEnabled="{Binding IsTrackingActive, FallbackValue=false}" 
                                               VerticalAlignment="Bottom" Margin="0,5,0,0" />
                                 </StackPanel>
                             </Border>
 
-                            <Button Grid.Column="4" Height="32" MinWidth="150" VerticalAlignment="Bottom" IsEnabled="{Binding IsTrackingActive, FallbackValue=false}" Click="BtnSessionReset_Click">
+                            <Button Grid.Column="4" Height="32" MinWidth="150" VerticalAlignment="Bottom" IsEnabled="{Binding IsTrackingActive, FallbackValue=false}" Click="BtnSessionReset_Click" ToolTip="Encerra e salva a sessão anterior, sem apagar o histórico.">
                                 <StackPanel Orientation="Horizontal" Margin="8,0">
                                     <fa:FontAwesomeImage Icon="SolidArrowsRotate" Width="14" Height="14" Margin="0,0,8,0" Foreground="{StaticResource SolidColorBrush.Text.1}" />
-                                    <TextBlock Text="{Binding DashboardBindings.TranslationResetSession, FallbackValue=RESET_SESSION}" VerticalAlignment="Center" Foreground="{StaticResource SolidColorBrush.Text.1}" />
+                                    <TextBlock Text="Nova sessão" VerticalAlignment="Center" Foreground="{StaticResource SolidColorBrush.Text.1}" />
                                 </StackPanel>
                             </Button>
 

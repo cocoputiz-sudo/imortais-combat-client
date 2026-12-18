@@ -32,10 +32,8 @@ public class DiedEventHandler(TrackingController trackingController) : EventPack
             var ownDeath=
                 (!string.IsNullOrWhiteSpace(localName)&&string.Equals(value.Died,localName,StringComparison.OrdinalIgnoreCase))
                 || (localObjectId.HasValue&&localObjectId.Value!=0&&value.DiedObjectId==localObjectId.Value);
-            var observedGear = ownDeath ? PersonalActivityHistory.EstimateCurrentGear(trackingController) : null;
-            var estimatedLoss = ownDeath ? PersonalActivityHistory.EstimateDeathLoss(observedGear) : null;
-            PersonalActivityHistory.Death(localName, ownDeath, personalAbate, value.Died, value.KilledBy,
-                value.DiedObjectId, value.KillerObjectId, observedGear, estimatedLoss);
+            var observedGear = ownDeath ? LiveGearEstimator.EstimateCurrentGear(trackingController) : null;
+            var estimatedLoss = ownDeath ? LiveGearEstimator.EstimateDeathLoss(observedGear) : null;
             LocalLiveOverlay.Death(localName, ownDeath, personalAbate, value.Died, value.DiedObjectId, value.KillerObjectId, estimatedLoss);
             ImortaisEventBridge.DiedEventLocalDiagnostic(
                 value.Died,value.DiedPlayerGuild,value.DiedObjectId,

@@ -203,11 +203,11 @@ jobs:
           dotnet run --project tests/Performance.LogicTests/Performance.LogicTests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw "Performance logic tests failed" }
 
-      - name: Testar histórico pessoal e cálculo do placar
+      - name: Testar cálculo do placar de sessão
         shell: pwsh
         run: |
           dotnet run --project tests/PersonalActivity.LogicTests/PersonalActivity.LogicTests.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { throw "Personal history logic tests failed" }
+          if ($LASTEXITCODE -ne 0) { throw "OBS economy tests failed" }
           node tools/war-room-live-overlay/overlay.test.js
           if ($LASTEXITCODE -ne 0) { throw "OBS overlay tests failed" }
 
@@ -221,7 +221,7 @@ jobs:
       - name: Testar códigos Photon, PT e diagnóstico
         shell: pwsh
         run: |
-          dotnet test .\\upstream\\AlbionOnline-StatisticsAnalysis\\src\\StatisticsAnalysisTool.UnitTests\\StatisticsAnalysisTool.UnitTests.csproj -c Release --filter "FullyQualifiedName~PartyJoinedEventTests|FullyQualifiedName~PhotonEventDiagnosticsCollectorTests|FullyQualifiedName~EventCodesOrdinalRegressionTests|FullyQualifiedName~PhotonEventObserverTests|FullyQualifiedName~ImortaisDeathReviewPilotSettingsTests|FullyQualifiedName~ImortaisDeathReviewStartupNoticeTests"
+          dotnet test .\\upstream\\AlbionOnline-StatisticsAnalysis\\src\\StatisticsAnalysisTool.UnitTests\\StatisticsAnalysisTool.UnitTests.csproj -c Release --filter "FullyQualifiedName~PartyJoinedEventTests|FullyQualifiedName~PhotonEventDiagnosticsCollectorTests|FullyQualifiedName~EventCodesOrdinalRegressionTests|FullyQualifiedName~PhotonEventObserverTests|FullyQualifiedName~ImortaisDeathReviewPilotSettingsTests|FullyQualifiedName~ImortaisDeathReviewStartupNoticeTests|FullyQualifiedName~StatisticSessionStorageTests"
           if ($LASTEXITCODE -ne 0) { throw "PartyJoinedEventTests failed" }
 
       - name: Testar handoff real do NetSparkle sem console interativo
