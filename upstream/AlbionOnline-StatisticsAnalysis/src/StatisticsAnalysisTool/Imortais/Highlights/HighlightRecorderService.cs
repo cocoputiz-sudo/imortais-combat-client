@@ -612,6 +612,9 @@ internal sealed class HighlightRecorderService : IDisposable
                         item.Snapshot.OutputType,
                         item.Snapshot.Audio);
                     _storage.CompleteSave(saved);
+                    if(item.Plan.SelectedTrigger.Kind==HighlightTriggerKind.Abate)
+                        global::StatisticsAnalysisTool.Imortais.LocalLiveOverlay.PublishSavedReplay(saved,
+                            item.FirstEventLocalTime.ToUniversalTime(),item.Snapshot.EventOffsetSeconds,item.Snapshot.ClipSeconds);
 
                     Interlocked.Increment(ref _clipsSaved);
                     if(item.Plan.SelectedTrigger.Kind==HighlightTriggerKind.Death)
@@ -800,3 +803,4 @@ internal sealed class HighlightRecorderService : IDisposable
         long AutoMassClipsSaved,
         long AutoAbateClipsSaved);
 }
+

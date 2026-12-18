@@ -354,10 +354,15 @@
                                     <TextBlock Text="Histórico de compras e vendas permanece neste PC. Ative o monitoramento na aba de Comércio." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" />
                                     <CheckBox x:Name="OverlayEconomyCheckBox" Margin="0,8,0,0" Content="Mostrar gear, perdas estimadas e custos na live" />
                                     <CheckBox x:Name="OverlayProfitCheckBox" Margin="0,8,0,0" Content="Mostrar também o saldo comercial estimado na live" />
+                                    <CheckBox x:Name="OverlaySoundCheckBox" Margin="0,8,0,0" Content="Sons de abates e mortes na live (inclui sequências)" />
+                                    <CheckBox x:Name="OverlayReplayCheckBox" Margin="0,8,0,0" Content="Replay automático de abates salvos nos Highlights" />
+                                    <TextBlock Text="Replay: fonte OBS separada, clipe silencioso e recorte central. Antes de ativar, confirme em gravação de teste que o minimapa e informações sensíveis não aparecem. Sem mudanças automáticas na cena." TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}"/>
                                     <WrapPanel Margin="0,8,0,0">
                                         <Button x:Name="LocalOverlayToggle" Content="INICIAR PLACAR OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayToggle_Click" />
                                         <Button Content="COPIAR URL OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayCopy_Click" />
                                         <Button Content="ZERAR PLACAR DA LIVE" Height="34" Click="LocalOverlayReset_Click" />
+                                        <Button Content="TESTAR SOM OBS" Height="34" Margin="8,0,0,0" Click="LocalOverlayTestSound_Click" />
+                                        <Button Content="COPIAR URL REPLAY" Height="34" Margin="8,0,0,0" Click="LocalOverlayCopyReplay_Click" />
                                     </WrapPanel>
                                     <WrapPanel Margin="0,8,0,0">
                                         <TextBlock VerticalAlignment="Center" Text="Consumíveis usados (prata):" Margin="0,0,8,0"/>
@@ -640,6 +645,7 @@
         </StackPanel>
     </Grid>
 </Window>
+
 
 
 

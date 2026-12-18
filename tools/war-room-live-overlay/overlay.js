@@ -13,9 +13,54 @@ function decodeState(input, now = Date.now()) {
   return result;
 }
 function label(k, value) { return value === null ? "—" : (k === "kills" || k === "deaths" ? exact.format(value) : compact.format(value)); }
+// This cursor is session-scoped: a browser reload, reconnect or reset never
+// replays old combat sounds; rapid bursts are coalesced into the newest event.
+const SOUND_KINDS = new Set(["kill", "death", "double", "triple", "multi", "test"]);
+function acceptSound(cursor, input, now = Date.now()) {
+  const sound = input?.sound;
+  if (!decodeState(input, now) || !sound || typeof sound.epoch !== "string" ||
+      !Number.isSafeInteger(sound.sequence) || sound.sequence < 0) return {cursor:null, event:null};
+  const next = {epoch:sound.epoch, sequence:sound.sequence};
+  if (!cursor || cursor.epoch !== next.epoch || next.sequence < cursor.sequence)
+    return {cursor:next, event:null};
+  if (!Array.isArray(sound.events) || sound.events.length > 16) return {cursor:next, event:null};
+  const events = sound.events.filter(e => e && SOUND_KINDS.has(e.kind) &&
+    Number.isSafeInteger(e.sequence) && e.sequence > cursor.sequence && e.sequence <= next.sequence &&
+    Number.isSafeInteger(e.at) && e.at <= now + 1000 && now - e.at <= 4000);
+  events.sort((a,b)=>b.sequence-a.sequence);
+  return {cursor:next, event:events[0]?.kind ?? null};
+}
+let soundContext;
+async function playSound(kind) {
+  if (!SOUND_KINDS.has(kind)) return;
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    soundContext ||= new Audio();
+    if (soundContext.state !== "running") await Promise.race([soundContext.resume(), new Promise(resolve=>setTimeout(resolve,750))]);
+    if (soundContext.state !== "running") return;
+    const notes = {
+      kill:[520,780], death:[330,180], double:[440,620,880],
+      triple:[520,690,880,1040], multi:[440,590,790,1050], test:[600,900]
+    }[kind];
+    const start = soundContext.currentTime;
+    notes.forEach((freq,i) => {
+      const at = start + i * .105;
+      const osc = soundContext.createOscillator(), gain = soundContext.createGain();
+      osc.type = kind==="death" ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(freq,at);
+      gain.gain.setValueAtTime(.0001,at);
+      gain.gain.exponentialRampToValueAtTime(.16,at+.015);
+      gain.gain.exponentialRampToValueAtTime(.0001,at+.16);
+      osc.connect(gain); gain.connect(soundContext.destination);
+      osc.start(at); osc.stop(at+.17);
+    });
+  } catch { /* audio may be disabled by OBS; no impact on stats */ }
+}
 function startOverlay() {
   const demo = new URLSearchParams(location.search).get("preview") === "1";
   const status = document.getElementById("status");
+  let soundCursor = null;
   function render(state) {
     for (const k of FIELDS) {
       const tile = document.getElementById(`${k}-tile`), element = document.getElementById(k);
@@ -36,11 +81,16 @@ function startOverlay() {
     const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 1500);
     try {
       const response = await fetch("./stats.json", { cache: "no-store", signal: controller.signal });
-      render(response.ok ? decodeState(await response.json()) : null);
-    } catch { render(null); }
+      const data = response.ok ? await response.json() : null;
+      render(decodeState(data));
+      const sound = acceptSound(soundCursor,data);
+      soundCursor = sound.cursor;
+      if (sound.event) void playSound(sound.event);
+    } catch { soundCursor = null; render(null); }
     finally { clearTimeout(timeout); setTimeout(refresh, 1000); }
   }
   refresh();
 }
-if (typeof module !== "undefined" && module.exports) module.exports = { decodeState, label };
+if (typeof module !== "undefined" && module.exports) module.exports = { decodeState, label, acceptSound };
 if (typeof window !== "undefined") window.addEventListener("DOMContentLoaded", startOverlay);
+
