@@ -354,6 +354,7 @@
                                     <TextBlock Text="Histórico de compras e vendas permanece neste PC. Ative o monitoramento na aba de Comércio." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" />
                                     <CheckBox x:Name="OverlayEconomyCheckBox" Margin="0,8,0,0" Content="Mostrar gear, perdas estimadas e custos na live" />
                                     <CheckBox x:Name="OverlayProfitCheckBox" Margin="0,8,0,0" Content="Mostrar também o saldo comercial estimado na live" />
+                                    <CheckBox x:Name="OverlayFameCheckBox" Margin="0,8,0,0" Content="Mostrar a fama por abate da sessão (calculada pelo War Room)" />
                                     <CheckBox x:Name="OverlaySoundCheckBox" Margin="0,8,0,0" Content="Sons de abates e mortes na live (inclui sequências)" />
                                     <CheckBox x:Name="OverlayReplayCheckBox" Margin="0,8,0,0" Content="Replay automático de abates salvos nos Highlights" />
                                     <TextBlock Text="Replay: fonte OBS separada, clipe silencioso e recorte central. Antes de ativar, confirme em gravação de teste que o minimapa e informações sensíveis não aparecem. Sem mudanças automáticas na cena." TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}"/>
