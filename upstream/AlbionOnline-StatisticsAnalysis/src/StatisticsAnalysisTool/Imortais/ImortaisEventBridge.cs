@@ -51,9 +51,15 @@ public static class ImortaisEventBridge
     private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan PlayerPresenceSnapshotInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan ContextRefreshInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LiveFameInterval = TimeSpan.FromSeconds(10);
+    private static DateTime _lastLiveFameAttemptUtc = DateTime.MinValue;
+    private static int _liveFameBusy;
+    // Set by the Windows OBS placar (LocalLiveOverlay); the shared Linux core leaves them null.
+    public static Func<(string Player, DateTime SinceUtc)?>? LiveFameRequest { get; set; }
+    public static Action<string, DateTime, long?, bool>? LiveFameResult { get; set; }
     private static readonly TimeSpan InitialIngestRetryDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan MaxIngestRetryDelay = TimeSpan.FromSeconds(60);
-    private const string ClientVersion = "0.7.11";
+    private const string ClientVersion = "0.7.12";
     private const string PartySnapshotFingerprintKey = "party";
 
     private static Task? _worker;
@@ -1260,6 +1266,43 @@ public static class ImortaisEventBridge
         await RefreshContextAsync(token);
     }
 
+    // Session kill fame for the local OBS placar. Runs beside the ingest loop, never blocks it,
+    // and only while the placar was started with the fame option and the character is identified.
+    private static void RefreshLiveFameIfDue(CancellationToken token)
+    {
+        var now = DateTime.UtcNow;
+        if (now - _lastLiveFameAttemptUtc < LiveFameInterval) return;
+        var request = LiveFameRequest?.Invoke();
+        var deliver = LiveFameResult;
+        if (request == null || deliver == null) return;
+        if (!_config.Enabled || string.IsNullOrWhiteSpace(_config.AgentKey) || string.IsNullOrWhiteSpace(_config.ServerUrl)) return;
+        if (Interlocked.Exchange(ref _liveFameBusy, 1) == 1) return;
+        _lastLiveFameAttemptUtc = now;
+        var (player, since) = request.Value;
+        var url = _config.ServerUrl.TrimEnd('/')
+                  + "/api/telemetry/live-fame?deviceId=" + Uri.EscapeDataString(_config.DeviceId ?? string.Empty)
+                  + "&playerName=" + Uri.EscapeDataString(player)
+                  + "&since=" + Uri.EscapeDataString(since.ToUniversalTime().ToString("o"));
+        var agentKey = _config.AgentKey;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", agentKey);
+                using var response = await Http.SendAsync(req, token);
+                if (!response.IsSuccessStatusCode) { deliver(player, since, null, false); return; }
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+                var root = doc.RootElement;
+                long? fame = root.TryGetProperty("fame", out var f) && f.ValueKind == JsonValueKind.Number && f.TryGetInt64(out var v) ? v : null;
+                var estimated = root.TryGetProperty("estimated", out var e) && e.ValueKind == JsonValueKind.True;
+                deliver(player, since, fame, estimated);
+            }
+            catch { /* Fame is optional; the placar keeps its other numbers. */ }
+            finally { Interlocked.Exchange(ref _liveFameBusy, 0); }
+        });
+    }
+
     private static TimeSpan NextIngestRetryDelay(TimeSpan current)
     {
         var nextSeconds = Math.Min(MaxIngestRetryDelay.TotalSeconds, current.TotalSeconds * 2);
@@ -1454,6 +1497,7 @@ public static class ImortaisEventBridge
             {
                 await Task.Delay(Math.Max(250, _config.BatchIntervalMs), token);
                 await RefreshContextIfDueAsync(token);
+                RefreshLiveFameIfDue(token);
                 FlushCombatAccumulators();
                 TryEnqueueHeartbeat();
                 TryEnqueuePlayerPresenceSnapshot();

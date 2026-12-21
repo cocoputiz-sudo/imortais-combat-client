@@ -17,7 +17,8 @@ using StatisticsAnalysisTool.Trade;
 
 namespace StatisticsAnalysisTool.Imortais;
 
-// An opt-in local source for OBS. No outbound connection, no remote endpoint, no ledger export.
+// An opt-in local source for OBS. This class makes no outbound connection and exports no ledger.
+// Optional session kill fame is fetched by ImortaisEventBridge from the paired War Room and handed in.
 public static class LocalLiveOverlay
 {
     private const int Port = 17843;
@@ -30,7 +31,9 @@ public static class LocalLiveOverlay
     private static long _kills, _deaths, _loot, _profit;
     private static bool _lootUnknown, _hasProfit, _showProfit, _showEconomy, _lossUnknown, _consumablesReported;
     private static long _gearLoss, _consumables;
-    private static bool _showSounds, _showReplay;
+    private static bool _showSounds, _showReplay, _showFame;
+    private static long? _fame;
+    private static bool _fameEstimated;
     private static string _soundEpoch = "";
     private static long _soundSequence;
     private static readonly Queue<LiveSound> Sounds = new();
@@ -49,7 +52,9 @@ public static class LocalLiveOverlay
 
     public static string ReplayUrl { get { lock (Gate) return _listener == null || !_showReplay ? "" : $"http://127.0.0.1:{Port}/{_key}/replay.html"; } }
 
-    public static bool Start(bool showProfit, bool showEconomy = false, bool showSounds = false, bool showReplay = false)
+    public static bool SoundsEnabled { get { lock (Gate) return _listener != null && _showSounds; } }
+
+    public static bool Start(bool showProfit, bool showEconomy = false, bool showSounds = false, bool showReplay = false, bool showFame = false)
     {
         lock (Gate)
         {
@@ -74,6 +79,9 @@ public static class LocalLiveOverlay
                 _showEconomy = showEconomy;
                 _showSounds = showSounds;
                 _showReplay = showReplay;
+                _showFame = showFame;
+                ImortaisEventBridge.LiveFameRequest = FameRequest;
+                ImortaisEventBridge.LiveFameResult = SetFame;
                 ResetLocked(null, null);
                 var cancellation = _stop.Token;
                 _ = Task.Run(() => ServeAsync(listener, cancellation));
@@ -92,7 +100,7 @@ public static class LocalLiveOverlay
             _listener = null;
             _stop?.Dispose();
             _stop = null;
-            _showSounds = _showReplay = false;
+            _showSounds = _showReplay = _showFame = false;
             ResetLocked(null, null);
         }
     }
@@ -106,6 +114,7 @@ public static class LocalLiveOverlay
             _started = DateTime.UtcNow;
             _kills = _deaths = _loot = _profit = _gearLoss = _consumables = 0;
             _lootUnknown = _hasProfit = _lossUnknown = _consumablesReported = false;
+            _fame = null; _fameEstimated = false;
             ResetMediaLocked();
         }
     }
@@ -127,6 +136,7 @@ public static class LocalLiveOverlay
         _kills = _deaths = _loot = _profit = 0;
         _gearLoss = _consumables = 0;
         _lootUnknown = _hasProfit = _lossUnknown = _consumablesReported = false;
+        _fame = null; _fameEstimated = false;
         Recent.Clear();
         _lastPickup = null;
         ResetMediaLocked();
@@ -149,13 +159,37 @@ public static class LocalLiveOverlay
         while (Sounds.Count > 16) Sounds.Dequeue();
     }
 
+    // The test only checks the OBS audio path, so it works with the game closed.
+    // It never touches the counters.
     public static bool TestSound()
     {
         lock (Gate)
         {
-            if (!_showSounds || !IdentifyLocked()) return false;
+            if (!_showSounds || _listener == null) return false;
             SoundLocked("test");
             return true;
+        }
+    }
+
+    // Session kill fame: what ImortaisEventBridge should ask the War Room for, if anything.
+    public static (string Player, DateTime SinceUtc)? FameRequest()
+    {
+        lock (Gate)
+        {
+            if (!_showFame || !IdentifyLocked() || string.IsNullOrWhiteSpace(_character)) return null;
+            return (_character!, _started);
+        }
+    }
+
+    // Accepted only for the same character and session it was asked for.
+    public static void SetFame(string player, DateTime sinceUtc, long? fame, bool estimated)
+    {
+        lock (Gate)
+        {
+            if (!_showFame || _listener == null || sinceUtc != _started ||
+                !string.Equals(player, _character, StringComparison.OrdinalIgnoreCase)) return;
+            _fame = fame is >= 0 and <= 9007199254740991L ? fame : null;
+            _fameEstimated = _fame != null && estimated;
         }
     }
 
@@ -290,6 +324,7 @@ public static class LocalLiveOverlay
             var metrics = new Dictionary<string, long?> { ["kills"] = ready ? _kills : null, ["deaths"] = ready ? _deaths : null,
                 ["loot"] = ready && !_lootUnknown ? _loot : null };
             if (_showProfit) metrics["profit"] = ready && _hasProfit ? _profit : null;
+            if (_showFame) metrics["fame"] = ready ? _fame : null;
             if (_showEconomy)
             {
                 metrics["gear"] = ready ? LiveGearEstimator.EstimateCurrentGear(
@@ -299,9 +334,11 @@ public static class LocalLiveOverlay
                 metrics["result"] = ready ? LiveEconomyMath.Result(metrics["loot"], metrics["gearLoss"], metrics["consumables"]) : null;
             }
             return JsonSerializer.SerializeToUtf8Bytes(new { version = 1, updatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                show = new { kills = true, deaths = true, loot = true, profit = _showProfit,
+                show = new { kills = true, deaths = true, fame = _showFame, loot = true, profit = _showProfit,
                     gear = _showEconomy, gearLoss = _showEconomy, consumables = _showEconomy, result = _showEconomy }, metrics,
-                sound = ready && _showSounds ? new { epoch = _soundEpoch, sequence = _soundSequence,
+                fameEstimated = _showFame && ready && _fameEstimated,
+                // Real combat sounds are only queued while identified; the test sound also plays without the game.
+                sound = _showSounds ? new { epoch = _soundEpoch, sequence = _soundSequence,
                     events = Sounds.Select(e => new { sequence = e.Sequence, kind = e.Kind, at = e.At }).ToArray() } : null });
         }
     }

@@ -37,3 +37,12 @@ assert.equal(decodeReplay(ticket(first),now+6000),null);
 assert.deepEqual(centerCrop(1920,1080),{x:432,y:243,w:1056,h:594});
 assert.equal(centerCrop(0,1080),null);
 console.log("PASS OBS sound/replay: baseline, dedup, stale data, session reset, valid clip, safe crop");
+
+const f = decodeState({...s,show:{...s.show,fame:true},metrics:{...s.metrics,fame:3150000},fameEstimated:true},now);
+assert.equal(f.values.fame,3150000);assert.equal(f.fameEstimated,true);assert.equal(f.visible.fame,true);
+assert.equal(decodeState({...s,metrics:{...s.metrics,fame:3150000}},now).values.fame,null,"fama só com permissão explícita");
+assert.equal(decodeState({...s,show:{fame:true},metrics:{fame:null},fameEstimated:true},now).fameEstimated,false);
+assert.equal(label("fame",3150000),new Intl.NumberFormat("pt-BR",{notation:"compact",maximumFractionDigits:2}).format(3150000));
+const t0=acceptSound(null,{...s,updatedAt:now,metrics:{},sound:{epoch:"t",sequence:0,events:[]}},now);
+assert.equal(acceptSound(t0.cursor,{...s,updatedAt:now,metrics:{},sound:{epoch:"t",sequence:1,events:[evt(1,"test")]}},now).event,"test","teste toca sem personagem identificado");
+console.log("PASS OBS fama: opt-in, estimada só com valor, formato compacto; teste de som sem jogo");

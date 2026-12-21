@@ -578,11 +578,12 @@ public partial class MainWindow
             OverlayEconomyCheckBox.IsEnabled = true;
             OverlaySoundCheckBox.IsEnabled = true;
             OverlayReplayCheckBox.IsEnabled = true;
+            OverlayFameCheckBox.IsEnabled = true;
             LocalOverlayStatusText.Text = "Desligado · dados locais";
             return;
         }
         if (!LocalLiveOverlay.Start(OverlayProfitCheckBox.IsChecked == true, OverlayEconomyCheckBox.IsChecked == true,
-            OverlaySoundCheckBox.IsChecked == true, OverlayReplayCheckBox.IsChecked == true))
+            OverlaySoundCheckBox.IsChecked == true, OverlayReplayCheckBox.IsChecked == true, OverlayFameCheckBox.IsChecked == true))
         {
             LocalOverlayStatusText.Text = "Não foi possível abrir a porta local 17843.";
             return;
@@ -591,6 +592,7 @@ public partial class MainWindow
         OverlayEconomyCheckBox.IsEnabled = false;
         OverlaySoundCheckBox.IsEnabled = false;
         OverlayReplayCheckBox.IsEnabled = false;
+        OverlayFameCheckBox.IsEnabled = false;
         LocalOverlayToggle.Content = "PARAR PLACAR OBS";
         LocalOverlayStatusText.Text = "Ativo somente neste PC. Copie a URL para uma fonte Navegador no OBS.";
     }
@@ -604,9 +606,10 @@ public partial class MainWindow
 
     private void LocalOverlayTestSound_Click(object sender, RoutedEventArgs e)
     {
+        if (!LocalLiveOverlay.Running) { LocalOverlayStatusText.Text = "Inicie o placar primeiro."; return; }
         LocalOverlayStatusText.Text = LocalLiveOverlay.TestSound()
-            ? "Som de teste solicitado ao OBS. Não altera o placar."
-            : "Inicie o placar com sons habilitados e personagem identificado.";
+            ? "Bipe de teste enviado à fonte do OBS (não altera o placar). Para ouvir no fone, use Monitorar e enviar no OBS."
+            : "Sons desligados: pare o placar, marque Sons de abates e mortes e inicie de novo.";
     }
 
     private void LocalOverlayCopyReplay_Click(object sender, RoutedEventArgs e)
