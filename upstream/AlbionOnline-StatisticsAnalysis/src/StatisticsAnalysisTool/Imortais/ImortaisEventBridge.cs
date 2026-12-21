@@ -54,6 +54,9 @@ public static class ImortaisEventBridge
     private static readonly TimeSpan LiveFameInterval = TimeSpan.FromSeconds(10);
     private static DateTime _lastLiveFameAttemptUtc = DateTime.MinValue;
     private static int _liveFameBusy;
+    // Set by the Windows OBS placar (LocalLiveOverlay); the shared Linux core leaves them null.
+    public static Func<(string Player, DateTime SinceUtc)?>? LiveFameRequest { get; set; }
+    public static Action<string, DateTime, long?, bool>? LiveFameResult { get; set; }
     private static readonly TimeSpan InitialIngestRetryDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan MaxIngestRetryDelay = TimeSpan.FromSeconds(60);
     private const string ClientVersion = "0.7.12";
@@ -1269,8 +1272,9 @@ public static class ImortaisEventBridge
     {
         var now = DateTime.UtcNow;
         if (now - _lastLiveFameAttemptUtc < LiveFameInterval) return;
-        var request = LocalLiveOverlay.FameRequest();
-        if (request == null) return;
+        var request = LiveFameRequest?.Invoke();
+        var deliver = LiveFameResult;
+        if (request == null || deliver == null) return;
         if (!_config.Enabled || string.IsNullOrWhiteSpace(_config.AgentKey) || string.IsNullOrWhiteSpace(_config.ServerUrl)) return;
         if (Interlocked.Exchange(ref _liveFameBusy, 1) == 1) return;
         _lastLiveFameAttemptUtc = now;
@@ -1287,12 +1291,12 @@ public static class ImortaisEventBridge
                 using var req = new HttpRequestMessage(HttpMethod.Get, url);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", agentKey);
                 using var response = await Http.SendAsync(req, token);
-                if (!response.IsSuccessStatusCode) { LocalLiveOverlay.SetFame(player, since, null, false); return; }
+                if (!response.IsSuccessStatusCode) { deliver(player, since, null, false); return; }
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
                 var root = doc.RootElement;
                 long? fame = root.TryGetProperty("fame", out var f) && f.ValueKind == JsonValueKind.Number && f.TryGetInt64(out var v) ? v : null;
                 var estimated = root.TryGetProperty("estimated", out var e) && e.ValueKind == JsonValueKind.True;
-                LocalLiveOverlay.SetFame(player, since, fame, estimated);
+                deliver(player, since, fame, estimated);
             }
             catch { /* Fame is optional; the placar keeps its other numbers. */ }
             finally { Interlocked.Exchange(ref _liveFameBusy, 0); }

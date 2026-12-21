@@ -80,6 +80,8 @@ public static class LocalLiveOverlay
                 _showSounds = showSounds;
                 _showReplay = showReplay;
                 _showFame = showFame;
+                ImortaisEventBridge.LiveFameRequest = FameRequest;
+                ImortaisEventBridge.LiveFameResult = SetFame;
                 ResetLocked(null, null);
                 var cancellation = _stop.Token;
                 _ = Task.Run(() => ServeAsync(listener, cancellation));
