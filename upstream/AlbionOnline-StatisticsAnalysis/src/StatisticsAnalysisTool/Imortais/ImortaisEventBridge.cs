@@ -59,7 +59,7 @@ public static class ImortaisEventBridge
     public static Action<string, DateTime, long?, bool>? LiveFameResult { get; set; }
     private static readonly TimeSpan InitialIngestRetryDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan MaxIngestRetryDelay = TimeSpan.FromSeconds(60);
-    private const string ClientVersion = "0.7.12";
+    private const string ClientVersion = "0.7.13";
     private const string PartySnapshotFingerprintKey = "party";
 
     private static Task? _worker;
