@@ -5,10 +5,10 @@
     <description>Atualizações oficiais do Guild Combat Client.</description>
     <language>pt-BR</language>
     <item>
-      <title>Guild Combat Client v0.7.12</title>
-      <description><![CDATA[<a href="https://github.com/cocoputiz-sudo/imortais-combat-client/releases/tag/v0.7.12">Ver notas da versão no GitHub</a>]]></description>
-      <pubDate>Mon, 21 Dec 2026 09:43:57 GMT</pubDate>
-      <enclosure url="https://github.com/cocoputiz-sudo/imortais-combat-client/releases/download/v0.7.12/IMORTAIS-Combat-Client-Setup-v0.7.12.exe" sparkle:version="0.7.12" sparkle:shortVersionString="0.7.12" sparkle:os="windows-x64" length="114172257" type="application/octet-stream" sparkle:edSignature="ZfP7EpciLlmEZFIkmzhuISBrWrQ2U445jajB5HpZWeBY9DSyHM3tmyxIL/a9NZIGwm6xCKtCMDqgCdFGcqTcAg==" sparkle:signature="ZfP7EpciLlmEZFIkmzhuISBrWrQ2U445jajB5HpZWeBY9DSyHM3tmyxIL/a9NZIGwm6xCKtCMDqgCdFGcqTcAg==" />
+      <title>Guild Combat Client v0.7.13</title>
+      <description><![CDATA[<a href="https://github.com/cocoputiz-sudo/imortais-combat-client/releases/tag/v0.7.13">Ver notas da versão no GitHub</a>]]></description>
+      <pubDate>Tue, 22 Dec 2026 03:30:31 GMT</pubDate>
+      <enclosure url="https://github.com/cocoputiz-sudo/imortais-combat-client/releases/download/v0.7.13/IMORTAIS-Combat-Client-Setup-v0.7.13.exe" sparkle:version="0.7.13" sparkle:shortVersionString="0.7.13" sparkle:os="windows-x64" length="114198176" type="application/octet-stream" sparkle:edSignature="p7om8TB6/Zb2okktlzU0cTDggZrvOOU5GRyFCEqlT8c223132xe9OFTemu1HOCPnykBWL51Ys6XjeaZBdf9UCQ==" sparkle:signature="p7om8TB6/Zb2okktlzU0cTDggZrvOOU5GRyFCEqlT8c223132xe9OFTemu1HOCPnykBWL51Ys6XjeaZBdf9UCQ==" />
     </item>
   </channel>
 </rss>
