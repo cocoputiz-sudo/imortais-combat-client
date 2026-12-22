@@ -348,33 +348,6 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Style="{StaticResource Dashboard.Section}" Padding="16,12,16,14" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="WAR ROOM LIVE · Placar local" Style="{StaticResource Dashboard.SectionTitle}" />
-                                    <TextBlock Text="Histórico de compras e vendas permanece neste PC. Ative o monitoramento na aba de Comércio." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" />
-                                    <CheckBox x:Name="OverlayEconomyCheckBox" Margin="0,8,0,0" Content="Mostrar gear, perdas estimadas e custos na live" />
-                                    <CheckBox x:Name="OverlayProfitCheckBox" Margin="0,8,0,0" Content="Mostrar também o saldo comercial estimado na live" />
-                                    <CheckBox x:Name="OverlayFameCheckBox" Margin="0,8,0,0" Content="Mostrar a fama por abate da sessão (calculada pelo War Room)" />
-                                    <CheckBox x:Name="OverlaySoundCheckBox" Margin="0,8,0,0" Content="Sons de abates e mortes na live (inclui sequências)" />
-                                    <CheckBox x:Name="OverlayReplayCheckBox" Margin="0,8,0,0" Content="Replay automático de abates salvos nos Highlights" />
-                                    <TextBlock Text="Replay: fonte OBS separada, clipe silencioso e recorte central. Antes de ativar, confirme em gravação de teste que o minimapa e informações sensíveis não aparecem. Sem mudanças automáticas na cena." TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}"/>
-                                    <WrapPanel Margin="0,8,0,0">
-                                        <Button x:Name="LocalOverlayToggle" Content="INICIAR PLACAR OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayToggle_Click" />
-                                        <Button Content="COPIAR URL OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayCopy_Click" />
-                                        <Button Content="ZERAR PLACAR DA LIVE" Height="34" Click="LocalOverlayReset_Click" />
-                                        <Button Content="TESTAR SOM OBS" Height="34" Margin="8,0,0,0" Click="LocalOverlayTestSound_Click" />
-                                        <Button Content="COPIAR URL REPLAY" Height="34" Margin="8,0,0,0" Click="LocalOverlayCopyReplay_Click" />
-                                    </WrapPanel>
-                                    <WrapPanel Margin="0,8,0,0">
-                                        <TextBlock VerticalAlignment="Center" Text="Consumíveis usados (prata):" Margin="0,0,8,0"/>
-                                        <TextBox x:Name="OverlayConsumablesInput" Width="120" Height="30" Margin="0,0,8,0" ToolTip="Informe o custo adicional ou 0 se ainda não gastou." />
-                                        <Button Content="LANÇAR CUSTO" Height="30" Click="LocalOverlayCost_Click" />
-                                    </WrapPanel>
-                                    <TextBlock Text="Gear e perda: estimativas da última build observada; consumíveis: informe os custos incrementalmente. O resultado só aparece quando os valores são conhecidos. Zerar não apaga o histórico." TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}"/>
-                                    <TextBlock x:Name="LocalOverlayStatusText" Text="Desligado · dados locais" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}" />
-                                </StackPanel>
-                            </Border>
-
                             <!-- Top DPS da DG Avaloniana: um único consentimento liga a captura e o envio -->
                             <Border Style="{StaticResource Dashboard.Section}" Padding="16,12,16,14" Margin="0,0,0,10">
                                 <Grid>
@@ -537,6 +510,44 @@
 
                             <TextBlock Margin="2,0,2,6" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource SolidColorBrush.Text.3}"
                                        Text="Party, loot, dano, cura e mortes são observados passivamente. Nenhum CTA precisa estar aberto para usar o cliente; quando não houver CTA ativo, os eventos ficam sem vínculo de CTA." />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+            <TabItem Header="STREAM" Tag="pack://application:,,,/Assets/Navigation/bar-chart.png">
+                <Grid Style="{StaticResource TabItemGridStyle}">
+                    <Grid Style="{StaticResource BackgroundImageGridStyle}" />
+                    <ScrollViewer x:Name="StreamScrollViewer" Padding="15,10,15,15" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <!-- Recursos de live: tudo opcional e desligado até o streamer iniciar o placar OBS -->
+                            <TextBlock Margin="2,0,2,10" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource SolidColorBrush.Text.2}"
+                                       Text="Só para quem faz live. Nada desta aba roda nem consulta o War Room até você iniciar o placar OBS; a fama por abate só é pedida ao War Room com a opção marcada." />
+                            <Border Style="{StaticResource Dashboard.Section}" Padding="16,12,16,14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="WAR ROOM LIVE · Placar local" Style="{StaticResource Dashboard.SectionTitle}" />
+                                    <TextBlock Text="Histórico de compras e vendas permanece neste PC. Ative o monitoramento na aba de Comércio." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" />
+                                    <CheckBox x:Name="OverlayEconomyCheckBox" Margin="0,8,0,0" Content="Mostrar gear, perdas estimadas e custos na live" />
+                                    <CheckBox x:Name="OverlayProfitCheckBox" Margin="0,8,0,0" Content="Mostrar também o saldo comercial estimado na live" />
+                                    <CheckBox x:Name="OverlayFameCheckBox" Margin="0,8,0,0" Content="Mostrar a fama por abate da sessão (calculada pelo War Room)" />
+                                    <CheckBox x:Name="OverlaySoundCheckBox" Margin="0,8,0,0" Content="Sons de abates e mortes na live (inclui sequências)" />
+                                    <CheckBox x:Name="OverlayReplayCheckBox" Margin="0,8,0,0" Content="Replay automático de abates salvos nos Highlights" />
+                                    <TextBlock Text="Replay: fonte OBS separada, clipe silencioso e recorte central. Antes de ativar, confirme em gravação de teste que o minimapa e informações sensíveis não aparecem. Sem mudanças automáticas na cena." TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}"/>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button x:Name="LocalOverlayToggle" Content="INICIAR PLACAR OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayToggle_Click" />
+                                        <Button Content="COPIAR URL OBS" Height="34" Margin="0,0,8,0" Click="LocalOverlayCopy_Click" />
+                                        <Button Content="ZERAR PLACAR DA LIVE" Height="34" Click="LocalOverlayReset_Click" />
+                                        <Button Content="TESTAR SOM OBS" Height="34" Margin="8,0,0,0" Click="LocalOverlayTestSound_Click" />
+                                        <Button Content="COPIAR URL REPLAY" Height="34" Margin="8,0,0,0" Click="LocalOverlayCopyReplay_Click" />
+                                    </WrapPanel>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <TextBlock VerticalAlignment="Center" Text="Consumíveis usados (prata):" Margin="0,0,8,0"/>
+                                        <TextBox x:Name="OverlayConsumablesInput" Width="120" Height="30" Margin="0,0,8,0" ToolTip="Informe o custo adicional ou 0 se ainda não gastou." />
+                                        <Button Content="LANÇAR CUSTO" Height="30" Click="LocalOverlayCost_Click" />
+                                    </WrapPanel>
+                                    <TextBlock Text="Gear e perda: estimativas da última build observada; consumíveis: informe os custos incrementalmente. O resultado só aparece quando os valores são conhecidos. Zerar não apaga o histórico." TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}"/>
+                                    <TextBlock x:Name="LocalOverlayStatusText" Text="Desligado · dados locais" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
