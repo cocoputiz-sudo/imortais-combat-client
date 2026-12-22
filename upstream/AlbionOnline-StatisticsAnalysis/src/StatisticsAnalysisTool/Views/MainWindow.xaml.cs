@@ -70,6 +70,7 @@ public partial class MainWindow
         ImortaisEventBridge.Start();
         UpdateImortaisStatus();
         UpdateEconomyPilotUi();
+        InitStreamTitleUi();
         UpdateImortaisBackgroundRecordingUi();
         UpdateImortaisGuildDumpUi();
         UpdateImortaisDeathReviewUi();
@@ -233,6 +234,8 @@ public partial class MainWindow
         UpdateEconomyPilotUi();
         UpdateImortaisBackgroundRecordingUi();
         UpdateImortaisVpnUi();
+        LiveTitleSender.Tick();
+        if (StreamTitleStatusText != null && StreamTitleCheckBox?.IsChecked == true) StreamTitleStatusText.Text = LiveTitleSender.Status;
     }
 
     // Guildas cadastradas no seletor; o texto também aceita o endereço https do War Room.
@@ -566,6 +569,24 @@ public partial class MainWindow
     {
         PrivateMarketCapture.SetEnabled(PrivateMarketCheckBox.IsChecked == true);
         UpdateEconomyPilotUi();
+    }
+
+    // Aba STREAM: envio opcional do nick ao bot da live (título automático da Twitch).
+    private void InitStreamTitleUi()
+    {
+        LiveTitleSender.Load();
+        if (StreamTitleCheckBox == null) return;
+        var settings = LiveTitleSender.Current;
+        StreamTitleCheckBox.IsChecked = settings.Enabled;
+        StreamTitleUrlInput.Text = settings.Url;
+        StreamTitleKeyInput.Password = settings.Key;
+        StreamTitleStatusText.Text = LiveTitleSender.Status;
+    }
+
+    private void StreamTitleSave_Click(object sender, RoutedEventArgs e)
+    {
+        var error = LiveTitleSender.Save(StreamTitleCheckBox.IsChecked == true, StreamTitleUrlInput.Text, StreamTitleKeyInput.Password);
+        StreamTitleStatusText.Text = error ?? (LiveTitleSender.Status + " · configuração salva neste PC.");
     }
 
     private void LocalOverlayToggle_Click(object sender, RoutedEventArgs e)

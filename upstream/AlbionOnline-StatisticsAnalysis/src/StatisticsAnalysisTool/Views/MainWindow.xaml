@@ -548,6 +548,21 @@
                                     <TextBlock x:Name="LocalOverlayStatusText" Text="Desligado · dados locais" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}" />
                                 </StackPanel>
                             </Border>
+                            <Border Style="{StaticResource Dashboard.Section}" Padding="16,12,16,14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="Título da live · bot da Twitch" Style="{StaticResource Dashboard.SectionTitle}" />
+                                    <TextBlock Text="Opcional. Envia só o nick do personagem logado ao bot da sua live, para o título da Twitch mostrar o personagem. Nada é enviado com a opção desligada." TextWrapping="Wrap" Foreground="{StaticResource SolidColorBrush.Text.2}" />
+                                    <CheckBox x:Name="StreamTitleCheckBox" Margin="0,8,0,0" Content="Enviar meu personagem ao bot da live (título automático)" />
+                                    <TextBlock Text="Endereço do bot" Margin="0,8,0,2" />
+                                    <TextBox x:Name="StreamTitleUrlInput" Height="30" />
+                                    <TextBlock Text="Chave do bot (64 caracteres)" Margin="0,8,0,2" />
+                                    <PasswordBox x:Name="StreamTitleKeyInput" Height="30" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Content="SALVAR" Height="30" Click="StreamTitleSave_Click" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="StreamTitleStatusText" Text="Desligado" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource SolidColorBrush.Text.4}" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
